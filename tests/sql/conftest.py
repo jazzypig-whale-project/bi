@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -83,10 +84,18 @@ def db(pg):
     return handle
 
 
-def card_sql(card_key: str, days: int, granularity: str) -> str:
-    """Native SQL of cards/<key>.yaml with Metabase's template tags substituted."""
+def card_sql(card_key: str, days: int, granularity: str, client: str | None = None) -> str:
+    """Native SQL of cards/<key>.yaml with Metabase's template tags substituted.
+
+    An optional `[[... {{client}} ...]]` block is kept (brackets removed) when `client` is given,
+    dropped otherwise.
+    """
     path = os.path.join(REPO_ROOT, "cards", f"{card_key}.yaml")
     with open(path, encoding="utf-8") as fh:
         card = yaml.safe_load(fh)
     sql = card["dataset_query"]["stages"][0]["native"]
+    keep = r"\1" if client is not None else ""
+    sql = re.sub(r"\[\[([^\]]*\{\{client\}\}[^\]]*)\]\]", keep, sql)
+    if client is not None:
+        sql = sql.replace("{{client}}", "'" + client.replace("'", "''") + "'")
     return sql.replace("{{days}}", str(int(days))).replace("{{granularity}}", f"'{granularity}'")

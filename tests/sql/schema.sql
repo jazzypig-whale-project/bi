@@ -114,3 +114,18 @@ $$;
 CREATE FUNCTION spine_h_utc(k int) RETURNS timestamp LANGUAGE sql STABLE AS $$
     SELECT spine_h(k) AT TIME ZONE 'UTC'
 $$;
+
+-- Dealer DB (database 3) tables read by the queue-time cards. Columns and types copied from the
+-- live Metabase metadata of dealer_order / api_client; only what the cards read.
+CREATE TABLE api_client (
+    client_id uuid    PRIMARY KEY,
+    name      varchar NOT NULL
+);
+CREATE TABLE dealer_order (
+    id           uuid        PRIMARY KEY,
+    client_id    uuid        NOT NULL,
+    status       varchar     NOT NULL,
+    created_at   timestamptz NOT NULL,
+    updated_at   timestamptz NOT NULL,
+    completed_at timestamptz NULL
+);

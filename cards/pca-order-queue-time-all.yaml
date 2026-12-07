@@ -1,0 +1,81 @@
+kind: card
+key: pca-order-queue-time-all
+name: Dealer · Queue-to-final-status time (incl. failed), seconds
+description: Min, median (p50), p90 and max of the time from IN_QUEUE (order created_at) to a final status, in seconds, for dealer orders created inside the Days window that reached COMPLETED, FAILED or REJECTED. The end time is completed_at for COMPLETED and updated_at for FAILED/REJECTED, because failures have no dedicated end column (updated_at is a proxy). Orders still in flight are not counted. Bar chart with one group of bars per client (min, p50, p90, max). The Client filter narrows it to one partner by api_client name, empty means every partner. The Client filter list is static and needs a manual update when a partner is onboarded.
+collection: pear-cider-automated
+type: question
+display: bar
+cache_ttl: null
+archived: false
+dataset_query:
+  lib/type: mbql/query
+  database: 3
+  stages:
+  - lib/type: mbql.stage/native
+    native: |
+      -- Database 3 (dealer). One row (bar group) per client. Time in queue until a final status, per dealer order, in seconds.
+      -- An order is created as IN_QUEUE, so created_at is when it entered the queue. End time: completed_at
+      -- for COMPLETED, updated_at (proxy) for FAILED/REJECTED. Window: orders created in the last {{days}} days.
+      WITH t AS (
+        SELECT c.name AS client, o.status,
+               EXTRACT(EPOCH FROM (CASE WHEN o.status = 'COMPLETED' THEN o.completed_at ELSE o.updated_at END - o.created_at)) AS seconds
+        FROM dealer_order o
+        JOIN api_client c ON c.client_id = o.client_id
+        WHERE o.status IN ('COMPLETED', 'FAILED', 'REJECTED')
+          AND o.created_at >= (((now() AT TIME ZONE 'UTC') - ({{days}} * INTERVAL '1 day')) AT TIME ZONE 'UTC')
+          [[AND c.name = {{client}}]]
+      )
+      SELECT client,
+             count(seconds) AS orders,
+             count(seconds) FILTER (WHERE status <> 'COMPLETED') AS failed,
+             round(min(seconds)::numeric, 1) AS min_s,
+             round((percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds))::numeric, 1) AS p50_s,
+             round((percentile_cont(0.9) WITHIN GROUP (ORDER BY seconds))::numeric, 1) AS p90_s,
+             round(max(seconds)::numeric, 1) AS max_s
+      FROM t
+      GROUP BY client
+      ORDER BY client
+    template-tags:
+      days:
+        id: 486b0a7c-8d92-44a7-9998-b83705cc91ba
+        name: days
+        display-name: Days
+        type: number
+        default: '7'
+      client:
+        id: 6feb1f11-ecca-4d3c-9bbc-f0b31e286566
+        name: client
+        display-name: Client
+        type: text
+        default: null
+visualization_settings:
+  graph.dimensions:
+  - client
+  graph.metrics:
+  - min_s
+  - p50_s
+  - p90_s
+  - max_s
+  graph.x_axis.title_text: Client
+  graph.y_axis.title_text: Seconds
+  graph.show_values: true
+  column_settings:
+    '["name","client"]':
+      column_title: Client
+    '["name","orders"]':
+      column_title: Orders
+    '["name","failed"]':
+      column_title: Of them failed
+    '["name","min_s"]':
+      column_title: Min
+      suffix: ' s'
+    '["name","p50_s"]':
+      column_title: Median (p50)
+      suffix: ' s'
+    '["name","p90_s"]':
+      column_title: p90
+      suffix: ' s'
+    '["name","max_s"]':
+      column_title: Max
+      suffix: ' s'
+parameters: []

@@ -261,6 +261,12 @@ cards:
   pca-certificates-sent-face-value-window:
     id: 205
     entity_id: N-NnMYc3NDM4O_nnjbFCT
+  pca-order-queue-time-all:
+    id: 206
+    entity_id: 8z9ptmxdCdCcLIv1B-jUx
+  pca-order-queue-time-completed:
+    id: 207
+    entity_id: zPWlYAYGxH-iYfi3RDQUg
 dashboards:
   pear-cider-by-erjan-solutions:
     id: 5
@@ -329,8 +335,11 @@ dashboards:
       dc-certificate-face-value-by-day-by-client-dealer: 199
       dc-heading-orders-statuses: 202
       dc-orders-by-status-dealer: 204
+      dc-order-queue-time-completed: 214
+      dc-order-queue-time-all: 215
       dc-heading-orders-certificates: 91
       dc-certificates-sent-window: 56
+      dc-certificates-sent-face-value-window: 213
       dc-certificates-sent-by-hour: 71
       dc-heading-orders-partners: 92
       dc-average-check-by-day: 73
@@ -381,6 +390,5 @@ dashboards:
       dc-heading-topups-provider-deposits: 126
       dc-provider-deposit-total: 127
       dc-provider-deposits: 128
-      dc-certificates-sent-face-value-window: 213
     id: 8
     entity_id: tjgmZlVsggY9hQWW3CDUZ
