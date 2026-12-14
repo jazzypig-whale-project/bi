@@ -107,9 +107,30 @@ dashcards:
       - granularity
   series: []
   inline_parameters: []
-- key: dc-heading-overview-live-state
+- key: dc-foreign-sales-face-value-by-day
+  card: pca-foreign-sales-face-value-by-day
   tab: overview
   row: 9
+  col: 0
+  size_x: 24
+  size_y: 8
+  visualization_settings: {}
+  parameter_mappings:
+  - parameter_id: 821ec3b1
+    target:
+    - variable
+    - - template-tag
+      - days
+  - parameter_id: 3f9a20c7
+    target:
+    - variable
+    - - template-tag
+      - granularity
+  series: []
+  inline_parameters: []
+- key: dc-heading-overview-live-state
+  tab: overview
+  row: 17
   col: 0
   size_x: 24
   size_y: 1
@@ -121,7 +142,7 @@ dashcards:
 - key: dc-production-queue-depth
   card: pca-production-queue-depth
   tab: overview
-  row: 10
+  row: 18
   col: 0
   size_x: 12
   size_y: 3
@@ -132,7 +153,7 @@ dashcards:
 - key: dc-pool-total-value-overview
   card: pca-pool-total-value
   tab: overview
-  row: 10
+  row: 18
   col: 12
   size_x: 12
   size_y: 3
@@ -143,7 +164,7 @@ dashcards:
 - key: dc-time-since-last-certificate
   card: pca-time-since-last-certificate
   tab: overview
-  row: 13
+  row: 21
   col: 0
   size_x: 12
   size_y: 3
@@ -154,7 +175,7 @@ dashcards:
 - key: dc-orders-in-progress-dealer
   card: pca-orders-in-progress-dealer
   tab: overview
-  row: 13
+  row: 21
   col: 12
   size_x: 12
   size_y: 3
@@ -165,7 +186,7 @@ dashcards:
 - key: dc-capacity-now-quota
   card: pca-capacity-now-quota
   tab: overview
-  row: 16
+  row: 24
   col: 0
   size_x: 12
   size_y: 3
@@ -176,7 +197,7 @@ dashcards:
 - key: dc-capacity-now-quota-balance
   card: pca-capacity-now-quota-balance
   tab: overview
-  row: 16
+  row: 24
   col: 12
   size_x: 12
   size_y: 3
@@ -186,7 +207,7 @@ dashcards:
   inline_parameters: []
 - key: dc-heading-overview-partners
   tab: overview
-  row: 19
+  row: 27
   col: 0
   size_x: 24
   size_y: 1
@@ -198,7 +219,7 @@ dashcards:
 - key: dc-time-since-last-order-by-partner-dealer
   card: pca-time-since-last-order-by-partner-dealer
   tab: overview
-  row: 20
+  row: 28
   col: 0
   size_x: 24
   size_y: 5
@@ -208,7 +229,7 @@ dashcards:
   inline_parameters: []
 - key: dc-heading-overview-pipeline
   tab: overview
-  row: 25
+  row: 33
   col: 0
   size_x: 24
   size_y: 1
@@ -220,7 +241,7 @@ dashcards:
 - key: dc-flow-by-hour
   card: pca-flow-by-hour
   tab: overview
-  row: 26
+  row: 34
   col: 0
   size_x: 24
   size_y: 7
@@ -268,7 +289,7 @@ dashcards:
 - key: dc-orders-by-day
   card: pca-orders-by-day-dealer
   tab: overview
-  row: 33
+  row: 41
   col: 0
   size_x: 24
   size_y: 7
@@ -425,7 +446,7 @@ dashcards:
   tab: orders
   row: 32
   col: 0
-  size_x: 12
+  size_x: 8
   size_y: 3
   visualization_settings: {}
   parameter_mappings:
@@ -440,8 +461,24 @@ dashcards:
   card: pca-certificates-sent-face-value-window
   tab: orders
   row: 32
-  col: 12
-  size_x: 12
+  col: 8
+  size_x: 8
+  size_y: 3
+  visualization_settings: {}
+  parameter_mappings:
+  - parameter_id: 821ec3b1
+    target:
+    - variable
+    - - template-tag
+      - days
+  series: []
+  inline_parameters: []
+- key: dc-foreign-sales-face-value-window
+  card: pca-foreign-sales-face-value-window
+  tab: orders
+  row: 32
+  col: 16
+  size_x: 8
   size_y: 3
   visualization_settings: {}
   parameter_mappings:

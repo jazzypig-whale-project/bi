@@ -1,7 +1,7 @@
 kind: card
 key: pca-certificate-face-value-by-day
 name: Certificate face value over time, ₽
-description: Sum of SENT certificate face values per bucket, Europe/Moscow. Complete buckets are drawn in the default color; the still-running current bucket is a separate series in a different color, since it never covers a full bucket. The dashed line is Metabase's linear trend fitted over the complete buckets only. Buckets follow the Granularity filter.
+description: Sum of SENT certificate face values per bucket, Europe/Moscow. Complete buckets are drawn in the default color; the still-running current bucket is a separate series in a different color, since it never covers a full bucket. The dashed line is Metabase's linear trend fitted over the complete buckets only. Buckets follow the Granularity filter. RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Dealer · Foreign-currency sales…".
 collection: pear-cider-automated
 type: question
 display: bar
@@ -13,7 +13,7 @@ dataset_query:
   stages:
   - lib/type: mbql.stage/native
     native: |
-      -- Database 2 (legacy orchestrator). Includes dealer sales: the dealer buys every voucher it sells
+      -- Database 2 (legacy orchestrator). Includes dealer sales: the dealer buys every RUB voucher it sells
       -- from legacy as an order of the DEALER pseudo-client 00000000-0000-0000-0000-000000000002, so those
       -- certificates are counted here. There is no dealer-DB twin: adding one would double-count.
       -- Buckets follow the Granularity filter, Europe/Moscow; certificate.sent_at is naive UTC.

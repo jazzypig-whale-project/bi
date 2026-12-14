@@ -1,7 +1,7 @@
 kind: card
 key: pca-certificate-face-value-by-day-by-provider
 name: Certificate face value over time by provider, ₽
-description: Sum of SENT certificate face values per bucket, Europe/Moscow, stacked by phone provider. Buckets follow the Granularity filter. Provider is resolved through the certificate's own task, else the production request's most recent successful task, else the account named in intake_reply_to — closing the attribution gap that a prior version of this chart left as Unknown. Rows still unresolved in a bucket before the first non-Beeline production success are counted as Beeline, since MTS did not exist yet; anything unresolved after that date stays Unknown.
+description: Sum of SENT certificate face values per bucket, Europe/Moscow, stacked by phone provider. Buckets follow the Granularity filter. Provider is resolved through the certificate's own task, else the production request's most recent successful task, else the account named in intake_reply_to — closing the attribution gap that a prior version of this chart left as Unknown. Rows still unresolved in a bucket before the first non-Beeline production success are counted as Beeline, since MTS did not exist yet; anything unresolved after that date stays Unknown. RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Dealer · Foreign-currency sales…".
 collection: pear-cider-automated
 type: question
 display: bar
@@ -13,7 +13,7 @@ dataset_query:
   stages:
   - lib/type: mbql.stage/native
     native: |
-      -- Database 2 (legacy orchestrator). Includes dealer sales: the dealer buys every voucher it sells
+      -- Database 2 (legacy orchestrator). Includes dealer sales: the dealer buys every RUB voucher it sells
       -- from legacy as an order of the DEALER pseudo-client 00000000-0000-0000-0000-000000000002, so those
       -- certificates are counted here. There is no dealer-DB twin: adding one would double-count.
       -- Days are Europe/Moscow days; certificate.sent_at is naive UTC.

@@ -1,7 +1,7 @@
 kind: card
 key: pca-certificates-sent-window
 name: Certificates sent
-description: Count of SENT certificates inside the dashboard's Days window (parameter days, default 7).
+description: Count of SENT certificates inside the dashboard's Days window (parameter days, default 7). RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Dealer · Foreign-currency sales…".
 collection: pear-cider-automated
 type: question
 display: scalar
@@ -13,7 +13,7 @@ dataset_query:
   stages:
   - lib/type: mbql.stage/native
     native: |
-      -- Database 2 (legacy orchestrator). Includes dealer sales: the dealer buys every voucher it sells
+      -- Database 2 (legacy orchestrator). Includes dealer sales: the dealer buys every RUB voucher it sells
       -- from legacy as an order of the DEALER pseudo-client 00000000-0000-0000-0000-000000000002, so those
       -- certificates are counted here. There is no dealer-DB twin: adding one would double-count.
       SELECT count(*) AS certificates_sent

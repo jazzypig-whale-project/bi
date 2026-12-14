@@ -305,3 +305,31 @@ def test_dealer_by_client_card_adds_delivered_bulk_series():
     assert "FROM dealer_pack p" in sql
     assert "p.status = 'DELIVERED'" in sql
     assert "'Bulk — '" in sql
+
+
+FOREIGN_NOTE = "Foreign-currency dealer sales"
+LEGACY_WITHOUT_FOREIGN = [
+    "pca-certificate-face-value-by-day",
+    "pca-certificate-face-value-by-day-by-provider",
+    "pca-certificates-sent-face-value-window",
+    "pca-certificates-sent-window",
+    "pca-average-check-by-day",
+    "pca-certificates-sold-by-denomination",
+    "pca-certificate-turnover-by-denomination",
+]
+
+
+@pytest.mark.parametrize("key", LEGACY_WITHOUT_FOREIGN)
+def test_legacy_card_notes_foreign_sales_are_missing(key):
+    assert FOREIGN_NOTE in _card(key)["description"]
+
+
+def test_foreign_sales_cards_on_dashboard():
+    by_card = {dc.get("card"): dc for dc in _dashcards() if dc.get("card")}
+    window = by_card["pca-foreign-sales-face-value-window"]
+    by_day = by_card["pca-foreign-sales-face-value-by-day"]
+    mapped = lambda dc: {m["parameter_id"] for m in dc["parameter_mappings"]}
+    assert mapped(window) == {"821ec3b1"}
+    assert mapped(by_day) == {"821ec3b1", "3f9a20c7"}
+    assert (window["tab"], window["row"], window["col"], window["size_x"], window["size_y"]) == ("orders", 32, 16, 8, 3)
+    assert (by_day["tab"], by_day["row"], by_day["col"], by_day["size_x"], by_day["size_y"]) == ("overview", 9, 0, 24, 8)
