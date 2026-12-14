@@ -1,6 +1,6 @@
 kind: card
 key: pca-orders-in-progress-dealer
-name: Dealer · Orders in progress
+name: Orders in progress
 description: "Dealer orders not yet in a terminal state (IN_QUEUE, IN_PROGRESS), all clients. Read from the dealer database."
 collection: pear-cider-automated
 type: question

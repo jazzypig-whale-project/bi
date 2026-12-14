@@ -1,7 +1,7 @@
 kind: card
 key: pca-certificates-sent-by-hour
 name: Certificates sent over time
-description: Certificates sent per bucket over the Days window, stacked by face value (top 8 denominations, the rest as Other). Supersedes the by-day form of the original card. Buckets follow the Granularity filter, Europe/Moscow.
+description: Certificates sent per bucket over the Days window, stacked by face value (top 8 denominations, the rest as Other). Supersedes the by-day form of the original card. Buckets follow the Granularity filter, Europe/Moscow. Foreign-currency dealer sales are added on the dashboard as a separate foreign-currency series from the dealer database.
 collection: pear-cider-automated
 type: question
 display: bar

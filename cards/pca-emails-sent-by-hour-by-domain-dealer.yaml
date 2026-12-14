@@ -1,6 +1,6 @@
 kind: card
 key: pca-emails-sent-by-hour-by-domain-dealer
-name: Dealer · Emails sent over time, by sender domain
+name: Emails sent over time, by sender domain
 description: Dealer email send attempts per bucket over the Days window, split by the domain of the From address. Every attempt counts, including retries and courtesy resends. Read from the dealer database. Buckets follow the Granularity filter, Europe/Moscow.
 collection: pear-cider-automated
 type: question

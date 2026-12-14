@@ -1,7 +1,7 @@
 kind: card
 key: pca-certificates-sent-face-value-window
 name: Certificates sent face value, ₽
-description: Sum of face values (₽) of SENT certificates inside the dashboard's Days window (parameter days, default 7). RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Dealer · Foreign-currency sales…".
+description: Sum of face values (₽) of SENT certificates inside the dashboard's Days window (parameter days, default 7). RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Foreign-currency sales…".
 collection: pear-cider-automated
 type: question
 display: scalar

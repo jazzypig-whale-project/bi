@@ -1,6 +1,6 @@
 kind: card
 key: pca-time-since-last-order-by-partner-dealer
-name: Dealer · Time since last order, by partner
+name: Time since last order, by partner
 description: Most recent dealer order per API client, stalest first. Read from the dealer database. Last order time and hours since are both Europe/Moscow.
 collection: pear-cider-automated
 type: question

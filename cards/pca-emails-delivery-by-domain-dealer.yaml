@@ -1,6 +1,6 @@
 kind: card
 key: pca-emails-delivery-by-domain-dealer
-name: Dealer · Email delivery by recipient domain
+name: Email delivery by recipient domain
 description: Per-recipient-domain delivery funnel of dealer email shipments over the Days window, one row per shipment (= order), anchored to sent_at, else created_at. Same columns as the legacy table; late_bounce_open is always empty because the dealer has no late-bounce resolution step. Read from the dealer database. Top 25 domains by attempted.
 collection: pear-cider-automated
 type: question

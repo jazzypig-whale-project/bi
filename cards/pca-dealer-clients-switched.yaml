@@ -1,6 +1,6 @@
 kind: card
 key: pca-dealer-clients-switched
-name: Dealer · Clients switched to the dealer
+name: Clients switched to the dealer
 description: API clients moved from legacy to the dealer (api_client.v1_switched_at set). Read from the dealer database.
 collection: pear-cider-automated
 type: question

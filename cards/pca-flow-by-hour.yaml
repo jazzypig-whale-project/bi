@@ -15,7 +15,7 @@ dataset_query:
     native: |
       -- Database 2 (legacy orchestrator). Three event streams per bucket. Requested/Produced/Sent include
       -- dealer volume (the dealer buys each voucher here as a DEALER pseudo-client order). Client orders are
-      -- the "Dealer · Ordered" series from the dealer DB. Every series uses a real event timestamp; none needs
+      -- the "Ordered" series from the dealer DB. Every series uses a real event timestamp; none needs
       -- a proxy.
       WITH spine AS (
         SELECT generate_series(
@@ -76,6 +76,6 @@ visualization_settings:
       color: '#88BF4D'
     Sent:
       color: '#F9D45C'
-    Dealer · Ordered:
+    Ordered:
       color: '#A989C5'
 parameters: []

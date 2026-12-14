@@ -1,7 +1,7 @@
 kind: card
 key: pca-certificate-turnover-by-denomination
 name: Certificate face value sent by denomination, ₽
-description: Sum of certificate.amount per face value over certificates already SENT, over the dashboard's Days filter window. It measures delivered certificates, including those issued for bulk orders that have no order_ row, so it is not a subset of Order value by partner and the two totals must not be compared or reconciled. RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Dealer · Foreign-currency sales…".
+description: Sum of certificate.amount per face value over certificates already SENT, over the dashboard's Days filter window. It measures delivered certificates, including those issued for bulk orders that have no order_ row, so it is not a subset of Order value by partner and the two totals must not be compared or reconciled. RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Foreign-currency sales…".
 collection: pear-cider-automated
 type: question
 display: bar

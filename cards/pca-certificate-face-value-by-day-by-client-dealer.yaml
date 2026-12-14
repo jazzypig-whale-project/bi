@@ -1,6 +1,6 @@
 kind: card
 key: pca-certificate-face-value-by-day-by-client-dealer
-name: Dealer · Certificate face value over time by client, ₽
+name: Certificate face value over time by client, ₽
 description: Face value of COMPLETED dealer orders per bucket, Europe/Moscow, stacked by API client. Read from the dealer database. Bulk orders (dealer packs) are added as "Bulk — <client>" series (lines of DELIVERED packs, bucketed by delivery time). Foreign-currency orders are converted to rubles at the quote's frozen rate (quote.fx_rate) and summed into the client's series. Non-RUB bulk lines (none today) are shown unconverted as their own series.
 collection: pear-cider-automated
 type: question

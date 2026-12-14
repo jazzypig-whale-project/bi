@@ -1,6 +1,6 @@
 kind: card
 key: pca-order-queue-time-all
-name: Dealer · Queue-to-final-status time (incl. failed), seconds
+name: Queue-to-final-status time (incl. failed), seconds
 description: Min, median (p50), p90 and max of the time from IN_QUEUE (order created_at) to a final status, in seconds, for dealer orders created inside the Days window that reached COMPLETED, FAILED or REJECTED. The end time is completed_at for COMPLETED and updated_at for FAILED/REJECTED, because failures have no dedicated end column (updated_at is a proxy). Orders still in flight are not counted. Bar chart with one group of bars per client (min, p50, p90, max). The Client filter narrows it to one partner by api_client name, empty means every partner. The Client filter list is static and needs a manual update when a partner is onboarded.
 collection: pear-cider-automated
 type: question

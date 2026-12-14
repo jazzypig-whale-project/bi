@@ -1,6 +1,6 @@
 kind: card
 key: pca-orders-by-status-dealer
-name: Dealer · Orders over time by status
+name: Orders over time by status
 description: Dealer client orders per creation bucket, segmented by the status they are in now (cohort view, not a transition log). In flight - IN_QUEUE, IN_PROGRESS; success - COMPLETED; failures - FAILED, REJECTED. A status outside this list still gets its own series. Bulk orders (dealer packs, which have no dealer_order row) appear as one extra series per client, "Bulk — <client>", bucketed by creation time and valued in vouchers rather than orders; cancelled packs are excluded. Read from the dealer database. Buckets follow the Granularity filter, Europe/Moscow.
 collection: pear-cider-automated
 type: question

@@ -1,7 +1,7 @@
 kind: card
 key: pca-flow-by-hour-dealer
-name: Dealer · Flow over time — ordered
-description: Dealer orders created per bucket (all statuses), Europe/Moscow. Read from the dealer database; stacked on the Flow chart as the Dealer · Ordered line. Idle buckets render as zero.
+name: Flow over time — ordered
+description: Dealer orders created per bucket (all statuses), Europe/Moscow. Read from the dealer database; stacked on the Flow chart as the Ordered line. Idle buckets render as zero.
 collection: pear-cider-automated
 type: question
 display: line
@@ -25,7 +25,7 @@ dataset_query:
         SELECT date_bin({{granularity}}::text::interval, (created_at AT TIME ZONE 'Europe/Moscow'), TIMESTAMP '2000-01-03') AS h
         FROM dealer_order
         WHERE created_at >= (date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03') AT TIME ZONE 'Europe/Moscow'))
-      SELECT s.h AS hour, 'Dealer · Ordered' AS series, count(e.h) AS n
+      SELECT s.h AS hour, 'Ordered' AS series, count(e.h) AS n
       FROM spine s
       LEFT JOIN events e ON e.h = s.h
       GROUP BY 1, 2
@@ -53,6 +53,6 @@ visualization_settings:
   graph.y_axis.scale: log
   graph.y_axis.title_text: Events per bucket
   series_settings:
-    Dealer · Ordered:
+    Ordered:
       color: '#A989C5'
 parameters: []

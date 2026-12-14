@@ -1,6 +1,6 @@
 kind: card
 key: pca-order-queue-time-completed
-name: Dealer · Queue-to-success time, seconds
+name: Queue-to-success time, seconds
 description: Min, median (p50), p90 and max of the time from IN_QUEUE (order created_at) to COMPLETED (completed_at), in seconds, for dealer orders created inside the Days window that finished successfully. Orders still in flight and failed orders are not counted. Bar chart with one group of bars per client (min, p50, p90, max). The Client filter narrows it to one partner by api_client name, empty means every partner. The Client filter list is static and needs a manual update when a partner is onboarded.
 collection: pear-cider-automated
 type: question

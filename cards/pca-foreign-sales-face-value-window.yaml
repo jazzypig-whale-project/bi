@@ -1,6 +1,6 @@
 kind: card
 key: pca-foreign-sales-face-value-window
-name: Dealer · Foreign-currency sales face value, ₽
+name: Foreign-currency sales face value, ₽
 description: Face value in rubles of COMPLETED dealer orders in a foreign currency inside the dashboard's Days window (parameter days, default 7). Each order is converted at the frozen rate of its quote (quote.fx_rate). RUB orders are excluded. The legacy face-value cards do not see these sales.
 collection: pear-cider-automated
 type: question

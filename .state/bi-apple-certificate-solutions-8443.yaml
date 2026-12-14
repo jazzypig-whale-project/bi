@@ -273,6 +273,15 @@ cards:
   pca-foreign-sales-face-value-window:
     id: 210
     entity_id: 6mzOT-Bq0Ieq0-3zQHJ4Z
+  pca-foreign-certificates-sent-by-day:
+    id: 211
+    entity_id: gRSiGIBFbVU3Inl5Y80qr
+  pca-foreign-sales-face-value-by-day-others:
+    id: 212
+    entity_id: k1DuCQvoJhYddjHNb6lJJ
+  pca-foreign-sales-face-value-by-day-total:
+    id: 213
+    entity_id: eE2BNO1Oufx8XfsWBzwID
 dashboards:
   pear-cider-by-erjan-solutions:
     id: 5
@@ -325,6 +334,7 @@ dashboards:
     dashcards:
       dc-heading-overview-volume: 84
       dc-certificate-face-value-by-day: 54
+      dc-foreign-sales-face-value-by-day: 216
       dc-heading-overview-live-state: 85
       dc-production-queue-depth: 55
       dc-pool-total-value-overview: 210
@@ -346,6 +356,7 @@ dashboards:
       dc-heading-orders-certificates: 91
       dc-certificates-sent-window: 56
       dc-certificates-sent-face-value-window: 213
+      dc-foreign-sales-face-value-window: 217
       dc-certificates-sent-by-hour: 71
       dc-heading-orders-partners: 92
       dc-average-check-by-day: 73
@@ -396,7 +407,5 @@ dashboards:
       dc-heading-topups-provider-deposits: 126
       dc-provider-deposit-total: 127
       dc-provider-deposits: 128
-      dc-foreign-sales-face-value-by-day: 216
-      dc-foreign-sales-face-value-window: 217
     id: 8
     entity_id: tjgmZlVsggY9hQWW3CDUZ

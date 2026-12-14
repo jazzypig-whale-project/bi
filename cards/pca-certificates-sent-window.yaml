@@ -1,7 +1,7 @@
 kind: card
 key: pca-certificates-sent-window
 name: Certificates sent
-description: Count of SENT certificates inside the dashboard's Days window (parameter days, default 7). RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Dealer · Foreign-currency sales…".
+description: Count of SENT certificates inside the dashboard's Days window (parameter days, default 7). RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Foreign-currency sales…".
 collection: pear-cider-automated
 type: question
 display: scalar

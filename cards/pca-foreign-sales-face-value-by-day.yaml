@@ -1,6 +1,6 @@
 kind: card
 key: pca-foreign-sales-face-value-by-day
-name: Dealer · Foreign-currency sales over time by currency, ₽
+name: Foreign-currency sales over time by currency, ₽
 description: Face value in rubles of COMPLETED foreign-currency dealer orders per bucket, Europe/Moscow, stacked by currency. Each order is converted at the frozen rate of its quote (quote.fx_rate). RUB orders are excluded. The legacy face-value cards do not see these sales.
 collection: pear-cider-automated
 type: question

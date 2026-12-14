@@ -1,6 +1,6 @@
 kind: card
 key: pca-emails-late-bounces-by-day-dealer
-name: Dealer · Late bounces over time
+name: Late bounces over time
 description: "Dealer late bounces per bucket over the Days window (late_bounce_at bucketed). One series, Late bounce, since the dealer has no resolution step. Read from the dealer database. Buckets follow the Granularity filter, Europe/Moscow."
 collection: pear-cider-automated
 type: question

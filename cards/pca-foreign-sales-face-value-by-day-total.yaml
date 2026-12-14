@@ -1,0 +1,69 @@
+kind: card
+key: pca-foreign-sales-face-value-by-day-total
+name: Foreign-currency sales over time, ₽
+description: Foreign-currency dealer sales (COMPLETED, non-RUB), converted at the quote's frozen rate; attached as a series to Certificate face value over time, ₽. Not filtered by Provider.
+collection: pear-cider-automated
+type: question
+display: bar
+cache_ttl: null
+archived: false
+dataset_query:
+  lib/type: mbql/query
+  database: 3
+  stages:
+  - lib/type: mbql.stage/native
+    native: |
+      -- Database 3 (dealer). COMPLETED foreign-currency dealer orders, converted to rubles at the quote's frozen rate
+      -- (face_amount minor units * quote.fx_rate / 100.0). Buckets and spine identical to the legacy chart
+      -- it is stacked on, so bars align; every bucket of the window is returned, 0 where nothing completed.
+      WITH spine AS (
+        SELECT generate_series(
+          date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03'),
+          (now() AT TIME ZONE 'Europe/Moscow'),
+          {{granularity}}::text::interval) AS day),
+      o AS (
+        SELECT date_bin({{granularity}}::text::interval, (o.completed_at AT TIME ZONE 'Europe/Moscow'), TIMESTAMP '2000-01-03') AS day,
+               o.face_amount * q.fx_rate AS face_amount
+        FROM dealer_order o
+        JOIN quote q ON q.id = o.quote_id
+        WHERE o.status = 'COMPLETED'
+          AND o.face_currency <> 'RUB'
+          AND o.face_amount IS NOT NULL
+          AND o.completed_at >= (date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03') AT TIME ZONE 'Europe/Moscow')
+      )
+      SELECT s.day, COALESCE(sum(o.face_amount), 0) / 100.0 AS face_value
+      FROM spine s
+      LEFT JOIN o ON o.day = s.day
+      GROUP BY 1
+      ORDER BY 1
+    template-tags:
+      days:
+        id: ca8255ee-edd2-4c38-8a38-3eaccf83bf36
+        name: days
+        display-name: Days
+        type: number
+        default: '7'
+      granularity:
+        id: 64dcdae0-9ab2-489f-ae40-58cf100c39c6
+        name: granularity
+        display-name: Granularity
+        type: text
+        default: '1 day'
+visualization_settings:
+  graph.dimensions:
+  - day
+  graph.metrics:
+  - face_value
+  graph.x_axis.scale: timeseries
+  graph.y_axis.auto_split: false
+  graph.show_values: false
+  stackable.stack_type: stacked
+  column_settings:
+    '["name","face_value"]':
+      suffix: ' ₽'
+      decimals: 0
+  series_settings:
+    face_value:
+      title: Foreign currencies
+      color: '#A989C5'
+parameters: []

@@ -1,6 +1,6 @@
 kind: card
 key: pca-emails-failed-by-hour-by-domain-dealer
-name: Dealer · Failed emails over time, by recipient domain
+name: Failed emails over time, by recipient domain
 description: "Dealer shipments that failed terminally (status FAILED) per bucket over the Days window, by recipient domain — top 7 domains get their own series, the rest are Other. Anchored to sent_at when known, else created_at. BOUNCED is a retryable state and is not counted. Read from the dealer database. Buckets follow the Granularity filter, Europe/Moscow."
 collection: pear-cider-automated
 type: question

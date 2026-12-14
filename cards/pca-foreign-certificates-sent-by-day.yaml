@@ -1,0 +1,63 @@
+kind: card
+key: pca-foreign-certificates-sent-by-day
+name: Foreign-currency certificates sent over time
+description: Foreign-currency dealer sales (COMPLETED, non-RUB); one completed foreign order = one certificate. Attached as a series to Certificates sent over time.
+collection: pear-cider-automated
+type: question
+display: bar
+cache_ttl: null
+archived: false
+dataset_query:
+  lib/type: mbql/query
+  database: 3
+  stages:
+  - lib/type: mbql.stage/native
+    native: |
+      -- Database 3 (dealer). COMPLETED foreign-currency dealer orders per bucket; one completed foreign order = one certificate.
+      -- Buckets and spine identical to the legacy chart it is stacked on, so bars align; every bucket is returned, 0 where nothing completed.
+      WITH spine AS (
+        SELECT generate_series(
+          date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03'),
+          (now() AT TIME ZONE 'Europe/Moscow'),
+          {{granularity}}::text::interval) AS hour),
+      o AS (
+        SELECT date_bin({{granularity}}::text::interval, (o.completed_at AT TIME ZONE 'Europe/Moscow'), TIMESTAMP '2000-01-03') AS hour,
+               o.face_amount * q.fx_rate AS face_amount
+        FROM dealer_order o
+        JOIN quote q ON q.id = o.quote_id
+        WHERE o.status = 'COMPLETED'
+          AND o.face_currency <> 'RUB'
+          AND o.face_amount IS NOT NULL
+          AND o.completed_at >= (date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03') AT TIME ZONE 'Europe/Moscow')
+      )
+      SELECT s.hour, 'Foreign currencies' AS denomination, count(o.hour) AS certificates
+      FROM spine s
+      LEFT JOIN o ON o.hour = s.hour
+      GROUP BY 1, 2
+      ORDER BY 1, 2
+    template-tags:
+      days:
+        id: 74d2f98c-f3dd-4419-b105-a2bd851096c8
+        name: days
+        display-name: Days
+        type: number
+        default: '7'
+      granularity:
+        id: 17fe8e32-c880-453e-a23b-843dbadd21b5
+        name: granularity
+        display-name: Granularity
+        type: text
+        default: '1 day'
+visualization_settings:
+  graph.dimensions:
+  - hour
+  - denomination
+  graph.metrics:
+  - certificates
+  graph.x_axis.scale: timeseries
+  graph.y_axis.title_text: Certificates sent
+  stackable.stack_type: stacked
+  series_settings:
+    Foreign currencies:
+      color: '#A989C5'
+parameters: []

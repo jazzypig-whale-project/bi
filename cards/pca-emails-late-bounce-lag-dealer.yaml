@@ -1,6 +1,6 @@
 kind: card
 key: pca-emails-late-bounce-lag-dealer
-name: Dealer · Late bounce lag
+name: Late bounce lag
 description: "Dealer late bounces over the Days window bucketed by how long after the delivery verdict they landed. The delivery time is the success verdict of the shipment's attempts (shipment_attempt.verdict_at, category empty), the dealer's counterpart of legacy delivered_at. Same buckets as the legacy card. Read from the dealer database."
 collection: pear-cider-automated
 type: question

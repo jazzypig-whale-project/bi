@@ -1,7 +1,7 @@
 kind: card
 key: pca-average-check-by-day
 name: Average check over time, ₽
-description: Mean face value (₽) of the certificates sent per bucket, over the Days window. Buckets follow the Granularity filter, Europe/Moscow. RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Dealer · Foreign-currency sales…".
+description: Mean face value (₽) of the certificates sent per bucket, over the Days window. Buckets follow the Granularity filter, Europe/Moscow. RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Foreign-currency sales…".
 collection: pear-cider-automated
 type: question
 display: bar

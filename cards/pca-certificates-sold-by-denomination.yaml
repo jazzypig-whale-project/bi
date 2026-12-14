@@ -1,7 +1,7 @@
 kind: card
 key: pca-certificates-sold-by-denomination
 name: Certificates sent by denomination
-description: How many certificates reached status SENT at each face value, over the dashboard's Days filter window. Counts certificates rather than orders and covers every issuance path, bulk orders included. Its money-valued twin is Certificate face value sent by denomination. RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Dealer · Foreign-currency sales…".
+description: How many certificates reached status SENT at each face value, over the dashboard's Days filter window. Counts certificates rather than orders and covers every issuance path, bulk orders included. Its money-valued twin is Certificate face value sent by denomination. RUB vouchers only. Foreign-currency dealer sales (bought from giftery) are not in this database — see "Foreign-currency sales…".
 collection: pear-cider-automated
 type: question
 display: bar

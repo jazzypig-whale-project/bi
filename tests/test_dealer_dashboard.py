@@ -12,6 +12,7 @@ import yaml
 from mbcode.validate import validate_tree
 
 REPO = Path(__file__).resolve().parent.parent
+PROVIDER_FILTER = "5c1d7a3e"  # Provider: the foreign series have no provider tag, so it is not mapped to them
 DASHBOARD = REPO / "dashboards" / "pear-cider-by-erjan-solutions-automated.yaml"
 LEGACY_DB = 2
 DEALER_DB = 3
@@ -100,8 +101,9 @@ def test_every_series_card_gets_every_filter_of_its_dashcard(dashcard):
     own = {m["parameter_id"] for m in mappings if "card" not in m}
     for series_key in dashcard.get("series") or []:
         mapped = {m["parameter_id"] for m in mappings if m.get("card") == series_key}
-        assert mapped == own, (
-            f"{series_key} on {dashcard['key']}: maps {sorted(mapped)}, the dashcard's card maps {sorted(own)}")
+        own_here = {pid for pid in own if pid != PROVIDER_FILTER or "provider" in _tags(_card(series_key))}
+        assert mapped == own_here, (
+            f"{series_key} on {dashcard['key']}: maps {sorted(mapped)}, the dashcard's card maps {sorted(own_here)}")
 
 
 def test_dashcards_do_not_overlap():
@@ -120,7 +122,7 @@ def test_dealer_twin_follows_conventions(key):
     legacy = _card(LEGACY_OF.get(key, key.removesuffix("-dealer")))
     assert twin["dataset_query"]["database"] == DEALER_DB
     assert twin["collection"] == "pear-cider-automated"
-    assert twin["name"].startswith("Dealer · ")
+    assert not twin["name"].startswith("Dealer")
     assert _sql(twin).startswith(DEALER_HEADER)
     assert _tags(twin) == _tags(legacy)
 
@@ -245,7 +247,7 @@ def test_dealer_clients_switched_follows_twin_conventions():
     card = _card("pca-dealer-clients-switched")
     assert card["dataset_query"]["database"] == DEALER_DB
     assert card["collection"] == "pear-cider-automated"
-    assert card["name"].startswith("Dealer · ")
+    assert not card["name"].startswith("Dealer")
     assert _sql(card).startswith(DEALER_HEADER)
 
 
@@ -253,30 +255,35 @@ def _stacked_dashcards():
     return [dc for dc in _dashcards() if dc.get("series")]
 
 
+def _series_keys(dashcard):
+    """Expected series_settings keys -> legend title, per Metabase v0.60.7 getSeriesVizSettingsKey:
+    first card without breakout -> column name; later single-metric card without breakout -> card name;
+    breakout series -> "<card name>: <breakout value>"."""
+    keys = {}
+    for index, card_key in enumerate([_card(key) for key in [dashcard["card"], *dashcard["series"]]]):
+        settings = card_key["visualization_settings"]
+        series_settings = settings.get("series_settings", {})
+        breakout = len(settings.get("graph.dimensions", [])) > 1
+        for label, entry in series_settings.items():
+            title = entry.get("title", label)
+            if breakout:
+                keys[f"{card_key['name']}: {label}"] = title
+            elif index == 0:
+                keys[label] = title
+        if not breakout and index > 0:
+            (metric,) = settings["graph.metrics"]
+            keys[card_key["name"]] = series_settings.get(metric, {}).get("title", metric)
+    return keys
+
+
 @pytest.mark.parametrize("dashcard", _stacked_dashcards(), ids=lambda dc: dc["key"])
 def test_stacked_dashcard_series_colours_use_multi_card_keys(dashcard):
     # Metabase (series.ts getSeriesVizSettingsKey) keys series of a multi-card
-    # dashcard as "<card name>: <label>"; bare card-level keys stop applying.
-    cards = [_card(key) for key in [dashcard["card"], *dashcard["series"]]]
-    names = {card["name"] for card in cards}
-    labels = {
-        label
-        for card in cards
-        for label in card["visualization_settings"].get("series_settings", {})
-    }
+    # dashcard; bare card-level keys stop applying.
     settings = dashcard["visualization_settings"].get("series_settings", {})
+    expected = _series_keys(dashcard)
     for key in settings:
-        name, sep, label = key.partition(": ")
-        assert sep and name in names and label in labels, f"{dashcard['key']}: bad key {key!r}"
-        # A "Dealer · " label is emitted only by the dealer card, any other label only by the legacy one.
-        assert label.startswith("Dealer · ") == name.startswith("Dealer · "), (
-            f"{dashcard['key']}: label of {key!r} is prefixed with the wrong card")
-    expected_labels = {
-        label
-        for card in cards
-        for label in card["visualization_settings"].get("series_settings", {})
-    }
-    assert {key.partition(": ")[2] for key in settings} == expected_labels or not labels
+        assert key in expected, f"{dashcard['key']}: bad key {key!r}"
 
 
 @pytest.mark.parametrize("dashcard", _stacked_dashcards(), ids=lambda dc: dc["key"])
@@ -289,8 +296,9 @@ def test_stacked_dashcard_has_explicit_title(dashcard):
 @pytest.mark.parametrize("dashcard", _stacked_dashcards(), ids=lambda dc: dc["key"])
 def test_stacked_dashcard_legend_shows_bare_labels(dashcard):
     # series.ts: name = series_settings[<key>].title ?? "<card name>: <label>".
+    expected = _series_keys(dashcard)
     for key, entry in dashcard["visualization_settings"].get("series_settings", {}).items():
-        assert entry.get("title") == key.partition(": ")[2], f"{dashcard['key']}: {key!r}"
+        assert entry.get("title") == expected[key], f"{dashcard['key']}: {key!r}"
 
 
 def test_dealer_status_card_counts_bulk_packs_in_vouchers():
@@ -309,8 +317,6 @@ def test_dealer_by_client_card_adds_delivered_bulk_series():
 
 FOREIGN_NOTE = "Foreign-currency dealer sales"
 LEGACY_WITHOUT_FOREIGN = [
-    "pca-certificate-face-value-by-day",
-    "pca-certificate-face-value-by-day-by-provider",
     "pca-certificates-sent-face-value-window",
     "pca-certificates-sent-window",
     "pca-average-check-by-day",
@@ -324,6 +330,23 @@ def test_legacy_card_notes_foreign_sales_are_missing(key):
     assert FOREIGN_NOTE in _card(key)["description"]
 
 
+ATTACHED = {
+    "dc-certificate-face-value-by-day": "pca-foreign-sales-face-value-by-day-total",
+    "dc-certificate-face-value-by-day-by-provider": "pca-foreign-sales-face-value-by-day-others",
+    "dc-certificates-sent-by-hour": "pca-foreign-certificates-sent-by-day",
+}
+
+
+@pytest.mark.parametrize("dc_key", sorted(ATTACHED))
+def test_legacy_chart_stacks_foreign_series(dc_key):
+    dc = {d["key"]: d for d in _dashcards()}[dc_key]
+    assert dc["series"] == [ATTACHED[dc_key]]
+    assert dc["visualization_settings"]["stackable.stack_type"] == "stacked"
+    mapped = {m["parameter_id"] for m in dc["parameter_mappings"] if m.get("card") == ATTACHED[dc_key]}
+    assert mapped == {"821ec3b1", "3f9a20c7"}
+    assert "foreign-currency series" in _card(dc["card"])["description"]
+
+
 def test_foreign_sales_cards_on_dashboard():
     by_card = {dc.get("card"): dc for dc in _dashcards() if dc.get("card")}
     window = by_card["pca-foreign-sales-face-value-window"]
@@ -331,5 +354,13 @@ def test_foreign_sales_cards_on_dashboard():
     mapped = lambda dc: {m["parameter_id"] for m in dc["parameter_mappings"]}
     assert mapped(window) == {"821ec3b1"}
     assert mapped(by_day) == {"821ec3b1", "3f9a20c7"}
-    assert (window["tab"], window["row"], window["col"], window["size_x"], window["size_y"]) == ("orders", 32, 16, 8, 3)
-    assert (by_day["tab"], by_day["row"], by_day["col"], by_day["size_x"], by_day["size_y"]) == ("overview", 9, 0, 24, 8)
+    assert (window["tab"], window["row"], window["col"], window["size_x"], window["size_y"]) == ("orders", 40, 16, 8, 3)
+    assert (by_day["tab"], by_day["row"], by_day["col"], by_day["size_x"], by_day["size_y"]) == ("orders", 16, 0, 24, 8)
+
+
+def test_no_live_card_or_title_carries_dealer_prefix():
+    for path in (REPO / "cards").glob("*.yaml"):
+        doc = yaml.safe_load(path.read_text())
+        assert not doc["name"].startswith("Dealer · "), path.name
+    text = DASHBOARD.read_text()
+    assert "Dealer · " not in text
