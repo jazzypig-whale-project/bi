@@ -1,0 +1,72 @@
+kind: card
+key: pca-foreign-sales-face-value-by-day
+name: Dealer · Foreign-currency sales over time by currency, ₽
+description: Face value in rubles of COMPLETED foreign-currency dealer orders per bucket, Europe/Moscow, stacked by currency. Each order is converted at the frozen rate of its quote (quote.fx_rate). RUB orders are excluded. The legacy face-value cards do not see these sales.
+collection: pear-cider-automated
+type: question
+display: bar
+cache_ttl: null
+archived: false
+dataset_query:
+  lib/type: mbql/query
+  database: 3
+  stages:
+  - lib/type: mbql.stage/native
+    native: |
+      -- Database 3 (dealer). Face value of COMPLETED foreign-currency dealer orders per bucket, by currency, in rubles.
+      -- face_amount is BIGINT minor units of face_currency; quote.fx_rate (frozen per quote) turns it into
+      -- RUB minor units, / 100.0 gives rubles.
+      -- Bucketed on completed_at (timestamptz) in Europe/Moscow. Every bucket of the window is returned for
+      -- every currency, with 0 where nothing completed.
+      WITH spine AS (
+        SELECT generate_series(
+          date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03'),
+          (now() AT TIME ZONE 'Europe/Moscow'),
+          {{granularity}}::text::interval) AS day),
+      o AS (
+        SELECT date_bin({{granularity}}::text::interval, (o.completed_at AT TIME ZONE 'Europe/Moscow'), TIMESTAMP '2000-01-03') AS day,
+               o.face_amount * q.fx_rate AS face_amount,
+               o.face_currency AS currency
+        FROM dealer_order o
+        JOIN quote q ON q.id = o.quote_id
+        WHERE o.status = 'COMPLETED'
+          AND o.face_currency <> 'RUB'
+          AND o.face_amount IS NOT NULL
+          AND o.completed_at >= (date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03') AT TIME ZONE 'Europe/Moscow')
+      ),
+      series AS (SELECT DISTINCT currency FROM o)
+      SELECT s.day, x.currency, COALESCE(sum(o.face_amount), 0) / 100.0 AS face_value
+      FROM spine s
+      CROSS JOIN series x
+      LEFT JOIN o ON o.day = s.day AND o.currency = x.currency
+      GROUP BY 1, 2
+      ORDER BY 1, 2
+    template-tags:
+      days:
+        id: b7d40e93-15a8-4c2e-8f6b-0d9a7e3c5f18
+        name: days
+        display-name: Days
+        type: number
+        default: '7'
+      granularity:
+        id: 2c9f6a58-e0b3-47d1-a845-93b1d7e6f204
+        name: granularity
+        display-name: Granularity
+        type: text
+        default: '1 day'
+visualization_settings:
+  graph.dimensions:
+  - day
+  - currency
+  graph.metrics:
+  - face_value
+  graph.x_axis.scale: timeseries
+  graph.y_axis.title_text: Foreign-currency sales face value, ₽
+  graph.y_axis.auto_split: false
+  graph.show_values: false
+  stackable.stack_type: stacked
+  column_settings:
+    '["name","face_value"]':
+      suffix: ' ₽'
+      decimals: 0
+parameters: []

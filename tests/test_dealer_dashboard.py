@@ -155,10 +155,10 @@ def test_by_client_exclusion_keeps_null_order():
     assert f"o.client_id <> '{DEALER_CLIENT}'" not in sql
 
 
-def test_by_client_twin_never_mixes_currencies():
+def test_by_client_twin_converts_at_quote_rate():
     sql = _sql(_card("pca-certificate-face-value-by-day-by-client-dealer"))
-    # The series label carries the currency for anything not RUB, and the label is a GROUP BY key.
-    assert "CASE WHEN o.face_currency = 'RUB' THEN ''" in sql
+    assert "JOIN quote q ON q.id = o.quote_id" in sql
+    assert "o.face_amount * q.fx_rate" in sql
     assert "GROUP BY 1, 2" in sql
 
 

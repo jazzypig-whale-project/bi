@@ -1,0 +1,38 @@
+kind: card
+key: pca-foreign-sales-face-value-window
+name: Dealer · Foreign-currency sales face value, ₽
+description: Face value in rubles of COMPLETED dealer orders in a foreign currency inside the dashboard's Days window (parameter days, default 7). Each order is converted at the frozen rate of its quote (quote.fx_rate). RUB orders are excluded. The legacy face-value cards do not see these sales.
+collection: pear-cider-automated
+type: question
+display: scalar
+cache_ttl: null
+archived: false
+dataset_query:
+  lib/type: mbql/query
+  database: 3
+  stages:
+  - lib/type: mbql.stage/native
+    native: |
+      -- Database 3 (dealer). Face value of COMPLETED foreign-currency dealer orders in the window, in rubles.
+      -- face_amount is BIGINT minor units of face_currency; quote.fx_rate (frozen per quote) turns it into
+      -- tz-ok: completed_at is timestamptz; the bare now() compares timestamptz to timestamptz.
+      -- RUB minor units, / 100.0 gives rubles. Returns 0, not an empty result, when nothing was sold.
+      SELECT COALESCE(round(sum(o.face_amount * q.fx_rate) / 100.0), 0)::bigint AS face_value_foreign
+      FROM dealer_order o
+      JOIN quote q ON q.id = o.quote_id
+      WHERE o.status = 'COMPLETED'
+        AND o.face_currency <> 'RUB'
+        AND o.completed_at >= now() - ({{days}} * INTERVAL '1 day')
+    template-tags:
+      days:
+        id: 4e8b2d61-9c35-4a7f-b1d0-6a53f8e2c947
+        name: days
+        display-name: Days
+        type: number
+        default: '7'
+visualization_settings:
+  column_settings:
+    '["name","face_value_foreign"]':
+      suffix: ' ₽'
+      decimals: 0
+parameters: []

@@ -1,7 +1,7 @@
 kind: card
 key: pca-certificate-face-value-by-day-by-client-dealer
 name: Dealer · Certificate face value over time by client, ₽
-description: Face value of COMPLETED dealer orders per bucket, Europe/Moscow, stacked by API client. Read from the dealer database. Bulk orders (dealer packs) are added as "Bulk — <client>" series (lines of DELIVERED packs, bucketed by delivery time). RUB in rubles; any other currency is its own series labelled with its currency code.
+description: Face value of COMPLETED dealer orders per bucket, Europe/Moscow, stacked by API client. Read from the dealer database. Bulk orders (dealer packs) are added as "Bulk — <client>" series (lines of DELIVERED packs, bucketed by delivery time). Foreign-currency orders are converted to rubles at the quote's frozen rate (quote.fx_rate) and summed into the client's series. Non-RUB bulk lines (none today) are shown unconverted as their own series.
 collection: pear-cider-automated
 type: question
 display: bar
@@ -16,11 +16,13 @@ dataset_query:
       -- Database 3 (dealer). Face value of COMPLETED dealer orders per bucket, by API client.
       -- These are the orders of clients switched to the dealer. Legacy holds the same vouchers under the
       -- DEALER pseudo-client, which the legacy by-client card excludes, so the stacked total is not doubled.
-      -- face_amount is BIGINT minor units: RUB is shown in rubles (/ 100.0). Another currency is never
-      -- added to rubles: it becomes its own series, labelled with its currency code. Orders without a face
-      -- value (face_amount NULL, a NONE-kind SKU) are not counted.
+      -- face_amount is BIGINT minor units of face_currency. An order is converted to rubles at the frozen
+      -- rate of its quote (quote.fx_rate, RUB minor units per foreign minor unit; 1.0 for RUB) and summed
+      -- into the client's series, then / 100.0. Orders without a face value (face_amount NULL, a NONE-kind
+      -- SKU) are not counted.
       -- Bulk orders: dealer_pack_line of DELIVERED packs (face_amount * quantity), bucketed on delivered_at, own
-      -- "Bulk — <client>" series. Packs have no dealer_order row.
+      -- "Bulk — <client>" series. Packs have no dealer_order row. Non-RUB pack lines are never converted: own
+      -- "Bulk — <client> (<CUR>, unconverted)" series.
       -- Bucketed on completed_at (timestamptz) in Europe/Moscow. Every bucket of the window is returned for
       -- every series, with 0 where nothing completed.
       WITH spine AS (
@@ -30,10 +32,10 @@ dataset_query:
           {{granularity}}::text::interval) AS day),
       o AS (
         SELECT date_bin({{granularity}}::text::interval, (o.completed_at AT TIME ZONE 'Europe/Moscow'), TIMESTAMP '2000-01-03') AS day,
-               o.face_amount,
-               CASE WHEN c.name = 'sber' THEN 'Sber' ELSE initcap(c.name) END
-                 || CASE WHEN o.face_currency = 'RUB' THEN '' ELSE ' (' || COALESCE(o.face_currency, 'no currency') || ')' END AS client
+               o.face_amount * q.fx_rate AS face_amount,
+               CASE WHEN c.name = 'sber' THEN 'Sber' ELSE initcap(c.name) END AS client
         FROM dealer_order o
+        JOIN quote q ON q.id = o.quote_id
         JOIN api_client c ON c.client_id = o.client_id
         WHERE o.status = 'COMPLETED'
           AND o.face_amount IS NOT NULL
@@ -42,7 +44,7 @@ dataset_query:
         SELECT date_bin({{granularity}}::text::interval, (p.delivered_at AT TIME ZONE 'Europe/Moscow'), TIMESTAMP '2000-01-03') AS day,
                l.face_amount * l.quantity AS face_amount,
                'Bulk — ' || CASE WHEN c.name = 'sber' THEN 'Sber' ELSE initcap(c.name) END
-                 || CASE WHEN l.face_currency = 'RUB' THEN '' ELSE ' (' || COALESCE(l.face_currency, 'no currency') || ')' END AS client
+                 || CASE WHEN l.face_currency = 'RUB' THEN '' ELSE ' (' || COALESCE(l.face_currency, 'no currency') || ', unconverted)' END AS client
         FROM dealer_pack p
         JOIN dealer_pack_line l ON l.pack_id = p.id
         JOIN api_client c ON c.client_id = p.client_id

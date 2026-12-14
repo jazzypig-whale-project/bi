@@ -127,5 +127,27 @@ CREATE TABLE dealer_order (
     status       varchar     NOT NULL,
     created_at   timestamptz NOT NULL,
     updated_at   timestamptz NOT NULL,
-    completed_at timestamptz NULL
+    completed_at timestamptz NULL,
+    quote_id      uuid        NULL,
+    face_amount   bigint      NULL,
+    face_currency varchar     NULL
+);
+
+-- Copied from live Metabase metadata, only what the face-value cards read.
+CREATE TABLE quote (
+    id      uuid    PRIMARY KEY,
+    fx_rate numeric NOT NULL
+);
+CREATE TABLE dealer_pack (
+    id           uuid        PRIMARY KEY,
+    client_id    uuid        NULL,
+    status       varchar     NULL,
+    delivered_at timestamptz NULL
+);
+CREATE TABLE dealer_pack_line (
+    id            uuid    PRIMARY KEY,
+    pack_id       uuid    NULL,
+    face_amount   bigint  NULL,
+    face_currency varchar NULL,
+    quantity      int     NULL
 );
