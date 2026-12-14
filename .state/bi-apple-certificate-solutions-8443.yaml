@@ -267,6 +267,12 @@ cards:
   pca-order-queue-time-completed:
     id: 207
     entity_id: zPWlYAYGxH-iYfi3RDQUg
+  pca-foreign-sales-face-value-by-day:
+    id: 209
+    entity_id: Vh7OpgeTtXXGEmanDRx4-
+  pca-foreign-sales-face-value-window:
+    id: 210
+    entity_id: 6mzOT-Bq0Ieq0-3zQHJ4Z
 dashboards:
   pear-cider-by-erjan-solutions:
     id: 5
@@ -390,5 +396,7 @@ dashboards:
       dc-heading-topups-provider-deposits: 126
       dc-provider-deposit-total: 127
       dc-provider-deposits: 128
+      dc-foreign-sales-face-value-by-day: 216
+      dc-foreign-sales-face-value-window: 217
     id: 8
     entity_id: tjgmZlVsggY9hQWW3CDUZ
