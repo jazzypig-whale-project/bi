@@ -1,7 +1,7 @@
 kind: card
 key: pca-certificate-face-value-by-day-by-client-dealer
 name: Certificate face value over time by client, ₽
-description: Face value of COMPLETED dealer orders per bucket, Europe/Moscow, stacked by API client. Read from the dealer database. Bulk orders (dealer packs) are added as "Bulk — <client>" series (lines of DELIVERED packs, bucketed by delivery time). Foreign-currency orders are converted to rubles at the quote's frozen rate (quote.fx_rate) and summed into the client's series. Non-RUB bulk lines (none today) are shown unconverted as their own series.
+description: Face value of COMPLETED dealer orders per bucket, Europe/Moscow, stacked by API client. Read from the dealer database. Bulk orders (dealer packs) are added as "Bulk — <client>" series (lines of DELIVERED packs, bucketed by delivery time). Foreign-currency orders are converted to rubles at the quote's frozen rate (quote.fx_rate) and summed into the client's series. Non-RUB bulk lines (none today) are shown unconverted as their own series. The Client filter narrows it to one client by api_client name, bulk series included; empty means every client.
 collection: pear-cider-automated
 type: question
 display: bar
@@ -40,6 +40,7 @@ dataset_query:
         WHERE o.status = 'COMPLETED'
           AND o.face_amount IS NOT NULL
           AND o.completed_at >= (date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03') AT TIME ZONE 'Europe/Moscow')
+          [[AND c.name = {{client}}]]
         UNION ALL
         SELECT date_bin({{granularity}}::text::interval, (p.delivered_at AT TIME ZONE 'Europe/Moscow'), TIMESTAMP '2000-01-03') AS day,
                l.face_amount * l.quantity AS face_amount,
@@ -51,6 +52,7 @@ dataset_query:
         WHERE p.status = 'DELIVERED'
           AND l.face_amount IS NOT NULL
           AND p.delivered_at >= (date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03') AT TIME ZONE 'Europe/Moscow')
+          [[AND c.name = {{client}}]]
       ),
       series AS (SELECT DISTINCT client FROM o)
       SELECT s.day, x.client, COALESCE(sum(o.face_amount), 0) / 100.0 AS face_value
@@ -72,6 +74,12 @@ dataset_query:
         display-name: Granularity
         type: text
         default: '1 day'
+      client:
+        id: 743ae4a2-dd03-4ecf-a8b1-888cd7bef070
+        name: client
+        display-name: Client
+        type: text
+        default: null
 visualization_settings:
   graph.dimensions:
   - day

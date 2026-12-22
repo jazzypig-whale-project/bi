@@ -406,6 +406,11 @@ dashcards:
     - variable
     - - template-tag
       - granularity
+  - parameter_id: caf7031c
+    target:
+    - variable
+    - - template-tag
+      - client
   series: []
   inline_parameters: []
 - key: dc-heading-orders-statuses

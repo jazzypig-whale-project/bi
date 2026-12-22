@@ -68,6 +68,10 @@ LEGACY_OF: dict[str, str] = {
     "pca-orders-by-day-dealer": "pca-orders-by-day-legacy",
     "pca-orders-by-status-dealer": "pca-orders-by-status-legacy",
 }
+# Tags a twin has on top of its archived legacy counterpart.
+TWIN_ONLY_TAGS: dict[str, set[str]] = {
+    "pca-certificate-face-value-by-day-by-client-dealer": {"client"},
+}
 
 
 def _card(key):
@@ -124,7 +128,7 @@ def test_dealer_twin_follows_conventions(key):
     assert twin["collection"] == "pear-cider-automated"
     assert not twin["name"].startswith("Dealer")
     assert _sql(twin).startswith(DEALER_HEADER)
-    assert _tags(twin) == _tags(legacy)
+    assert _tags(twin) == _tags(legacy) | TWIN_ONLY_TAGS.get(key, set())
 
 
 @pytest.mark.parametrize("key", sorted(DEALER_EXCLUDED))
@@ -364,3 +368,13 @@ def test_no_live_card_or_title_carries_dealer_prefix():
         assert not doc["name"].startswith("Dealer · "), path.name
     text = DASHBOARD.read_text()
     assert "Dealer · " not in text
+
+
+CLIENT_FILTER = "caf7031c"
+
+
+def test_by_client_dashcard_maps_client_filter():
+    dc = next(d for d in _dashcards() if d["key"] == "dc-certificate-face-value-by-day-by-client-dealer")
+    targets = {m["parameter_id"]: m["target"] for m in dc["parameter_mappings"]}
+    assert targets[CLIENT_FILTER] == ["variable", ["template-tag", "client"]]
+    assert "client" in _tags(_card(dc["card"]))

@@ -36,9 +36,9 @@ def add_sale(db, client_id, currency, face_minor, rate, days_ago=0.5, status="CO
         f"'{quote}', {face_minor}, '{currency}')")
 
 
-def by_client(db, days=2):
+def by_client(db, days=2, client=None):
     return db.rows(
-        f"SELECT day, client, round(face_value, 2) FROM ({card_sql(BY_CLIENT, days=days, granularity='1 day')}) q "
+        f"SELECT day, client, round(face_value, 2) FROM ({card_sql(BY_CLIENT, days=days, granularity='1 day', client=client)}) q "
         "WHERE face_value <> 0 ORDER BY 1, 2")
 
 
@@ -76,6 +76,33 @@ def test_foreign_pack_line_stays_unconverted(db):
         f"INSERT INTO dealer_pack VALUES ('{pack}', '{SBER}', 'DELIVERED', now() - interval '0.5 days'); "
         f"INSERT INTO dealer_pack_line VALUES ('{line}', '{pack}', 5000, 'EUR', 2)")
     assert values(by_client(db)) == [("Bulk — Sber (EUR, unconverted)", "100.00")]
+
+
+def add_pack(db, client_id, face_minor, quantity):
+    pack, line = uuid.uuid4(), uuid.uuid4()
+    db.exec(
+        f"INSERT INTO dealer_pack VALUES ('{pack}', '{client_id}', 'DELIVERED', now() - interval '0.5 days'); "
+        f"INSERT INTO dealer_pack_line VALUES ('{line}', '{pack}', {face_minor}, 'RUB', {quantity})")
+
+
+def test_client_filter_narrows_orders_and_bulk(db):
+    add_sale(db, SBER, "RUB", 100000, "1.0")
+    add_sale(db, RAILLY, "RUB", 200000, "1.0")
+    add_pack(db, SBER, 5000, 2)
+    add_pack(db, RAILLY, 5000, 4)
+    assert sorted(values(by_client(db, client="sber"))) == [("Bulk — Sber", "100.00"), ("Sber", "1000.00")]
+    assert len(by_client(db)) == 4
+
+
+def test_client_filter_keeps_bulk_only_client(db):
+    add_sale(db, SBER, "RUB", 100000, "1.0")
+    add_pack(db, RAILLY, 5000, 4)
+    assert values(by_client(db, client="railly")) == [("Bulk — Railly", "200.00")]
+
+
+def test_client_filter_without_sales_returns_no_rows(db):
+    add_sale(db, SBER, "RUB", 100000, "1.0")
+    assert by_client(db, client="railly") == []
 
 
 def window(db, days=7):
