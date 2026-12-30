@@ -110,7 +110,7 @@
   "enable_embedding": false,
   "collection_id": null,
   "query_type": "query",
-  "name": "Распределение продаж по партнерам",
+  "name": "Sales distribution by partner",
   "last_query_start": "2026-08-18T11:54:40.601522Z",
   "is_remote_synced": false,
   "dashboard_count": 1,

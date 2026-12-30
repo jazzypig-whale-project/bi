@@ -107,7 +107,7 @@
   "enable_embedding": false,
   "collection_id": 9,
   "query_type": "query",
-  "name": "Средний чек по дням",
+  "name": "Average check by day",
   "last_query_start": "2026-08-18T11:54:40.602958Z",
   "is_remote_synced": false,
   "dashboard_count": 1,

@@ -107,7 +107,7 @@
   "enable_embedding": false,
   "collection_id": 9,
   "query_type": "query",
-  "name": "Сумма номиналов сертификатов по дням",
+  "name": "Certificate face value by day",
   "last_query_start": "2026-08-18T11:54:40.5878Z",
   "is_remote_synced": false,
   "dashboard_count": 1,

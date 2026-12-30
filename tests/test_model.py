@@ -11,8 +11,8 @@ from mbcode.state import State
 # --- slugify ------------------------------------------------------------------
 
 @pytest.mark.parametrize("name,expected", [
-    ("Оборот сертификатов по номиналам", "oborot-sertifikatov-po-nominalam"),
-    ("Средний чек по дням", "sredniy-chek-po-dnyam"),
+    ("\u041e\u0431\u043e\u0440\u043e\u0442 \u0441\u0435\u0440\u0442\u0438\u0444\u0438\u043a\u0430\u0442\u043e\u0432 \u043f\u043e \u043d\u043e\u043c\u0438\u043d\u0430\u043b\u0430\u043c", "oborot-sertifikatov-po-nominalam"),
+    ("\u0421\u0440\u0435\u0434\u043d\u0438\u0439 \u0447\u0435\u043a \u043f\u043e \u0434\u043d\u044f\u043c", "sredniy-chek-po-dnyam"),
 ])
 def test_slugify_transliterates_cyrillic(name, expected):
     assert slugify(name) == expected

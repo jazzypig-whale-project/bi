@@ -106,7 +106,7 @@
   "enable_embedding": false,
   "collection_id": 9,
   "query_type": "query",
-  "name": "Оборот сертификатов по номиналам",
+  "name": "Certificate turnover by denomination",
   "last_query_start": "2026-08-18T11:54:40.619997Z",
   "is_remote_synced": false,
   "dashboard_count": 1,

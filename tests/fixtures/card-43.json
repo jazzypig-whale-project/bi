@@ -457,7 +457,7 @@
   "enable_embedding": false,
   "collection_id": 9,
   "query_type": "query",
-  "name": "Все сертификаты",
+  "name": "All certificates",
   "last_query_start": "2026-08-16T06:10:59.560997Z",
   "is_remote_synced": false,
   "dashboard_count": 0,

@@ -106,7 +106,7 @@
   "enable_embedding": false,
   "collection_id": null,
   "query_type": "query",
-  "name": "Доступные сертификаты в пуле",
+  "name": "Certificates in pool by denomination",
   "last_query_start": "2026-08-18T11:54:40.595661Z",
   "is_remote_synced": false,
   "dashboard_count": 1,
