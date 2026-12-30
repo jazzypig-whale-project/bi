@@ -1,0 +1,115 @@
+kind: card
+key: pca-topups-created-by-hour-pspay
+name: 'Pspay: top-ups created over time'
+description: Pspay attempts created per bucket, stacked by the status they hold now, with the money they carry as a line overlay. One payout row per attempt. Passed to next provider means the attempt was superseded, or ended as refused, exhausted or failed and the same top-up was then tried at another provider. The money line excludes refused and passed-on attempts. Buckets follow the Granularity filter, Europe/Moscow; money is Russian roubles (₽).
+collection: pear-cider-automated
+type: question
+display: combo
+cache_ttl: null
+archived: false
+dataset_query:
+  lib/type: mbql/query
+  database: 2
+  stages:
+  - lib/type: mbql.stage/native
+    native: |
+      -- topup_payout holds one row per (message_id, provider_code), so filtering by provider gives
+      -- one row per attempt. An attempt is passed_on when it was superseded, or ended without paying
+      -- and a later row of the same message belongs to another provider; this is checked before any
+      -- other status grouping. created_at is timestamptz, converts straight to Moscow.
+      WITH spine AS (
+        SELECT generate_series(
+          date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03'),
+          (now() AT TIME ZONE 'Europe/Moscow'),
+          {{granularity}}::text::interval) AS h),
+      cohort AS (
+        SELECT date_bin({{granularity}}::text::interval, (t.created_at AT TIME ZONE 'Europe/Moscow'), TIMESTAMP '2000-01-03') AS h,
+               t.amount,
+               CASE
+                 WHEN t.status = 'SUPERSEDED'
+                   OR (t.status IN ('REFUSED', 'EXHAUSTED', 'FAILED')
+                       AND EXISTS (SELECT 1 FROM topup_payout n
+                                   WHERE n.message_id = t.message_id AND n.id > t.id
+                                     AND n.provider_code <> t.provider_code)) THEN 'passed_on'
+                 WHEN t.status IN ('CREATE_RETRY', 'PENDING_POLL', 'SPLIT') THEN 'in_progress'
+                 WHEN t.status = 'COMPLETED' THEN 'completed'
+                 WHEN t.status = 'REFUSED'   THEN 'refused'
+                 ELSE 'problem'
+               END AS state
+        FROM topup_payout t
+        WHERE t.provider_code = 'pspay'
+          AND t.created_at >= (date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03') AT TIME ZONE 'Europe/Moscow'))
+      SELECT s.h AS hour,
+             count(*) FILTER (WHERE c.state = 'in_progress') AS in_progress,
+             count(*) FILTER (WHERE c.state = 'completed')   AS completed,
+             count(*) FILTER (WHERE c.state = 'passed_on')   AS passed_on,
+             count(*) FILTER (WHERE c.state = 'refused')     AS refused,
+             count(*) FILTER (WHERE c.state = 'problem')     AS problem,
+             COALESCE(sum(c.amount) FILTER (WHERE c.state NOT IN ('refused', 'passed_on')), 0)::bigint AS total_rub
+      FROM spine s
+      LEFT JOIN cohort c ON c.h = s.h
+      GROUP BY 1
+      ORDER BY 1
+    template-tags:
+      days:
+        id: 5d79756b-6f27-4446-a98c-4d2ee41010b5
+        name: days
+        display-name: Days
+        type: number
+        default: '7'
+      granularity:
+        id: dbb74eb6-2465-4429-8893-608c2fbb259a
+        name: granularity
+        display-name: Granularity
+        type: text
+        default: '1 day'
+visualization_settings:
+  graph.dimensions:
+  - hour
+  graph.metrics:
+  - in_progress
+  - completed
+  - passed_on
+  - refused
+  - problem
+  - total_rub
+  graph.x_axis.scale: timeseries
+  graph.y_axis.title_text: Top-ups created
+  stackable.stack_type: stacked
+  column_settings:
+    '["name","total_rub"]':
+      suffix: ' ₽'
+      decimals: 0
+  series_settings:
+    in_progress:
+      display: bar
+      axis: left
+      title: In progress
+      color: '#F9D45C'
+    completed:
+      display: bar
+      axis: left
+      title: Completed
+      color: '#88BF4D'
+    passed_on:
+      display: bar
+      axis: left
+      title: Passed to next provider
+      color: '#949AAB'
+    refused:
+      display: bar
+      axis: left
+      title: Refused
+      color: '#ED8535'
+    problem:
+      display: bar
+      axis: left
+      title: Problem
+      color: '#E03131'
+    total_rub:
+      display: line
+      axis: right
+      title: Total value (excl. refused and passed on), ₽
+      color: '#509EE3'
+      line.size: L
+parameters: []

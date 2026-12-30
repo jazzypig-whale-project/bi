@@ -1,7 +1,7 @@
 kind: card
 key: pca-topups-aging
-name: Top-ups in progress, aging
-description: How old the open payout rows were at each sample. Sampled once per the selected Granularity interval, so a row that opens and closes between two sample marks never appears. updated_at is the last touch, which for a terminal row is the moment it became terminal. Age buckets 01-10 run from freshest (<1m) to oldest (>3d); same ramp and order as the orders aging — Sber card. Sample marks follow the Granularity filter, Europe/Moscow.
+name: 'SimplePay: top-ups in progress, aging'
+description: How old the open SimplePay payout rows were at each sample. Sampled once per the selected Granularity interval, so a row that opens and closes between two sample marks never appears. updated_at is the last touch, which for a terminal row is the moment it became terminal. Age buckets 01-10 run from freshest (<1m) to oldest (>3d); same ramp and order as the orders aging — Sber card. Sample marks follow the Granularity filter, Europe/Moscow.
 collection: pear-cider-automated
 type: question
 display: bar
@@ -15,7 +15,7 @@ dataset_query:
     native: |
       -- Interval is [created_at, updated_at) for rows that reached a terminal status and
       -- [created_at, now()) for rows still in CREATE_RETRY / PENDING_POLL.
-      -- Both columns are timestamptz.
+      -- Both columns are timestamptz. Only the rows of one provider are sampled.
       -- A row still open (CREATE_RETRY/PENDING_POLL) is kept no matter how old, since it may be
       -- open at every spine hour. A closed row is kept only if it could still have been open at
       -- the window's first spine hour, i.e. closed_at is at or after that hour's floor -- not the
@@ -31,8 +31,9 @@ dataset_query:
                CASE WHEN status IN ('CREATE_RETRY', 'PENDING_POLL') THEN NULL
                     ELSE (updated_at AT TIME ZONE 'Europe/Moscow') END AS closed_at
         FROM topup_payout
-        WHERE status IN ('CREATE_RETRY', 'PENDING_POLL')
-           OR updated_at >= (date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03') AT TIME ZONE 'Europe/Moscow'))
+        WHERE provider_code = 'simplepay'
+          AND (status IN ('CREATE_RETRY', 'PENDING_POLL')
+            OR updated_at >= (date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03') AT TIME ZONE 'Europe/Moscow')))
       SELECT s.h AS hour,
              CASE
                WHEN s.h - tp.created_at < INTERVAL '1 minute'   THEN '01 <1m'

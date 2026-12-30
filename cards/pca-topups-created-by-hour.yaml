@@ -1,7 +1,7 @@
 kind: card
 key: pca-topups-created-by-hour
-name: Top-ups created over time
-description: Messages created per bucket, stacked by the status they hold now, with the money they carry as a line overlay. Message grain, not payout rows -- a message that fell through three providers would triple-count as rows. Creation time and money come from the earliest provider attempt; status from the latest. The money line excludes refused top-ups. Buckets follow the Granularity filter, Europe/Moscow; money is Russian roubles (₽).
+name: 'SimplePay: top-ups created over time'
+description: SimplePay attempts created per bucket, stacked by the status they hold now, with the money they carry as a line overlay. One payout row per attempt. Passed to next provider means the attempt was superseded, or ended as refused, exhausted or failed and the same top-up was then tried at another provider. The money line excludes refused and passed-on attempts. Buckets follow the Granularity filter, Europe/Moscow; money is Russian roubles (₽).
 collection: pear-cider-automated
 type: question
 display: combo
@@ -13,39 +13,39 @@ dataset_query:
   stages:
   - lib/type: mbql.stage/native
     native: |
-      -- topup_payout holds one row per (message_id, provider_code): the provider-chain cursor.
-      -- This works at message grain: creation hour + money from the earliest row (min id),
-      -- status from the latest (max id) -- so SUPERSEDED never surfaces, it only ever marks a
-      -- row a later provider row replaced. created_at is timestamptz, converts straight to Moscow.
-      -- tz-ok: created_at is timestamptz; the bare now() below compares timestamptz to timestamptz.
+      -- topup_payout holds one row per (message_id, provider_code), so filtering by provider gives
+      -- one row per attempt. An attempt is passed_on when it was superseded, or ended without paying
+      -- and a later row of the same message belongs to another provider; this is checked before any
+      -- other status grouping. created_at is timestamptz, converts straight to Moscow.
       WITH spine AS (
         SELECT generate_series(
           date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03'),
           (now() AT TIME ZONE 'Europe/Moscow'),
           {{granularity}}::text::interval) AS h),
-      msg AS (
-        SELECT message_id,
-               date_bin({{granularity}}::text::interval, (min(created_at) AT TIME ZONE 'Europe/Moscow'), TIMESTAMP '2000-01-03') AS h,
-               (array_agg(amount ORDER BY id))[1] AS amount,
-               (array_agg(status ORDER BY id DESC))[1] AS last_status
-        FROM topup_payout
-        WHERE created_at >= (date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03') AT TIME ZONE 'Europe/Moscow')
-        GROUP BY message_id),
       cohort AS (
-        SELECT h, amount,
+        SELECT date_bin({{granularity}}::text::interval, (t.created_at AT TIME ZONE 'Europe/Moscow'), TIMESTAMP '2000-01-03') AS h,
+               t.amount,
                CASE
-                 WHEN last_status IN ('CREATE_RETRY', 'PENDING_POLL', 'SPLIT') THEN 'in_progress'
-                 WHEN last_status = 'COMPLETED' THEN 'completed'
-                 WHEN last_status = 'REFUSED'   THEN 'refused'
+                 WHEN t.status = 'SUPERSEDED'
+                   OR (t.status IN ('REFUSED', 'EXHAUSTED', 'FAILED')
+                       AND EXISTS (SELECT 1 FROM topup_payout n
+                                   WHERE n.message_id = t.message_id AND n.id > t.id
+                                     AND n.provider_code <> t.provider_code)) THEN 'passed_on'
+                 WHEN t.status IN ('CREATE_RETRY', 'PENDING_POLL', 'SPLIT') THEN 'in_progress'
+                 WHEN t.status = 'COMPLETED' THEN 'completed'
+                 WHEN t.status = 'REFUSED'   THEN 'refused'
                  ELSE 'problem'
                END AS state
-        FROM msg)
+        FROM topup_payout t
+        WHERE t.provider_code = 'simplepay'
+          AND t.created_at >= (date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03') AT TIME ZONE 'Europe/Moscow'))
       SELECT s.h AS hour,
              count(*) FILTER (WHERE c.state = 'in_progress') AS in_progress,
              count(*) FILTER (WHERE c.state = 'completed')   AS completed,
+             count(*) FILTER (WHERE c.state = 'passed_on')   AS passed_on,
              count(*) FILTER (WHERE c.state = 'refused')     AS refused,
              count(*) FILTER (WHERE c.state = 'problem')     AS problem,
-             COALESCE(sum(c.amount) FILTER (WHERE c.state <> 'refused'), 0)::bigint AS total_rub
+             COALESCE(sum(c.amount) FILTER (WHERE c.state NOT IN ('refused', 'passed_on')), 0)::bigint AS total_rub
       FROM spine s
       LEFT JOIN cohort c ON c.h = s.h
       GROUP BY 1
@@ -69,6 +69,7 @@ visualization_settings:
   graph.metrics:
   - in_progress
   - completed
+  - passed_on
   - refused
   - problem
   - total_rub
@@ -90,6 +91,11 @@ visualization_settings:
       axis: left
       title: Completed
       color: '#88BF4D'
+    passed_on:
+      display: bar
+      axis: left
+      title: Passed to next provider
+      color: '#949AAB'
     refused:
       display: bar
       axis: left
@@ -103,7 +109,7 @@ visualization_settings:
     total_rub:
       display: line
       axis: right
-      title: Total value (excl. refused), ₽
+      title: Total value (excl. refused and passed on), ₽
       color: '#509EE3'
       line.size: L
 parameters: []
