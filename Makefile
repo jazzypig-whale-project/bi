@@ -81,6 +81,10 @@ mbc-diff: ## Compare the YAML tree against the live instance (exit 2 = drift)
 mbc-test: ## Run the mbcode pytest suite
 	@.venv/bin/pytest
 
+.PHONY: check-english
+check-english: ## Fail if any tracked or new file contains Cyrillic
+	@scripts/check-english.sh
+
 # --- Останов (внизу: down редкий, destroy разрушающий) ---
 .PHONY: down destroy
 down: ## Stop and remove containers of both modes (metadata volume kept)
