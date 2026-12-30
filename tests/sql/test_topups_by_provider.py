@@ -108,3 +108,29 @@ def test_aging_does_not_leak_the_other_provider(db):
     add_payout(db, "simplepay", "COMPLETED", created="2 days", minutes=2 * 24 * 60 - 60)
     assert run(db, AGING) != []
     assert run(db, AGING + "-pspay") == []
+
+
+def test_status_window_keeps_old_parked_and_drops_old_completed(db):
+    add_payout(db, "simplepay", "PARKED", created="60 days")
+    add_payout(db, "simplepay", "COMPLETED", created="60 days")
+    message = add_payout(db, "simplepay", "FAILED")
+    add_payout(db, "pspay", "COMPLETED", message=message)
+    add_payout(db, "mts", "COMPLETED")
+    assert sorted(run(db, "pca-topups-by-status")) == [
+        ("Completed", "Pspay", "1"), ("Completed", "mts", "1"),
+        ("Parked for manual triage", "SimplePay", "1"), ("Passed to next provider", "SimplePay", "1")]
+
+
+def test_percentiles_have_a_column_per_provider(db):
+    add_payout(db, "simplepay", "COMPLETED", minutes=2)
+    assert run(db, "pca-topup-completion-time-percentiles") == [
+        (p, "2m 0s", "") for p in ("p50", "p75", "p90", "p95", "p99")]
+
+
+def test_completion_time_is_split_by_provider(db):
+    add_payout(db, "simplepay", "COMPLETED", minutes=2)
+    add_payout(db, "pspay", "COMPLETED", minutes=8)
+    rows = run(db, "pca-topup-completion-time-over-time")
+    assert len(rows) == 4
+    # max per column: the two credits may fall into different buckets around midnight
+    assert tuple(max(r[i] for r in rows) for i in range(1, 7)) == ("2.0", "2.0", "8.0", "8.0", "1", "1")

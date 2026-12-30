@@ -1,7 +1,7 @@
 kind: card
 key: pca-topups-by-status
-name: Top-ups by current status (all payout rows)
-description: Every topup_payout row by the status it holds right now, with no time window. Terminal statuses accumulate for the lifetime of the table, so COMPLETED and REFUSED are running totals since the first payout, while CREATE_RETRY, PENDING_POLL and PARKED are genuinely live work. Statuses with no rows are left out instead of drawn as zero bars, and PARKED stays visible whenever it is non-zero, since those rows await manual triage.
+name: Top-ups by current status and provider
+description: Payout rows by the status they hold now, split by top-up provider. One payout row per attempt. CREATE_RETRY, PENDING_POLL and PARKED rows are counted at any age, so live work and rows awaiting manual triage never drop out; all other rows only if created within the Days window. Passed to next provider means the attempt was superseded, or ended as refused, exhausted or failed and the same top-up was then tried at another provider. Statuses with no rows are left out instead of drawn as zero bars.
 collection: pear-cider-automated
 type: question
 display: row
@@ -13,35 +13,62 @@ dataset_query:
   stages:
   - lib/type: mbql.stage/native
     native: |
-      -- Current status of every row, so terminal statuses are lifetime totals, not a
-      -- snapshot of live work. Statuses absent from the table produce no row at all:
-      -- a status spine would draw five empty bars across half the plot.
+      -- One row per provider attempt (topup_payout). CREATE_RETRY, PENDING_POLL and PARKED are open work
+      -- and are kept at any age; every other row only if created within the window.
+      -- An attempt is passed on when it was superseded, or ended without paying and a later row of the
+      -- same message belongs to another provider; this is checked before any other status grouping.
+      -- Statuses with no rows produce no row at all: a status spine would draw empty bars.
       -- Labels follow the TopUpPayoutStatus javadoc.
-      SELECT CASE t.status
-               WHEN 'CREATE_RETRY' THEN 'Creating (retrying)'
-               WHEN 'PENDING_POLL' THEN 'Awaiting provider result'
-               WHEN 'COMPLETED'    THEN 'Completed'
-               WHEN 'REFUSED'      THEN 'Refused by provider'
-               WHEN 'EXHAUSTED'    THEN 'Create attempts exhausted'
-               WHEN 'FAILED'       THEN 'Failed at provider'
-               WHEN 'PARKED'       THEN 'Parked for manual triage'
-               WHEN 'SPLIT'        THEN 'Split into parts'
-               WHEN 'SUPERSEDED'   THEN 'Superseded by another provider'
-               ELSE t.status
-             END              AS status,
+      -- tz-ok: created_at is timestamptz; the bare now() compares timestamptz to timestamptz.
+      SELECT CASE
+               WHEN t.status = 'SUPERSEDED'
+                 OR (t.status IN ('REFUSED', 'EXHAUSTED', 'FAILED')
+                     AND EXISTS (SELECT 1 FROM topup_payout n
+                                 WHERE n.message_id = t.message_id AND n.id > t.id
+                                   AND n.provider_code <> t.provider_code)) THEN 'Passed to next provider'
+               ELSE CASE t.status
+                      WHEN 'CREATE_RETRY' THEN 'Creating (retrying)'
+                      WHEN 'PENDING_POLL' THEN 'Awaiting provider result'
+                      WHEN 'COMPLETED'    THEN 'Completed'
+                      WHEN 'REFUSED'      THEN 'Refused by provider'
+                      WHEN 'EXHAUSTED'    THEN 'Create attempts exhausted'
+                      WHEN 'FAILED'       THEN 'Failed at provider'
+                      WHEN 'PARKED'       THEN 'Parked for manual triage'
+                      WHEN 'SPLIT'        THEN 'Split into parts'
+                      ELSE t.status
+                    END
+             END AS status,
+             CASE t.provider_code
+               WHEN 'simplepay' THEN 'SimplePay'
+               WHEN 'pspay'     THEN 'Pspay'
+               ELSE t.provider_code
+             END AS provider,
              count(*)::bigint AS payout_rows
       FROM topup_payout t
-      GROUP BY 1
-      ORDER BY 2 DESC, 1
+      WHERE t.status IN ('CREATE_RETRY', 'PENDING_POLL', 'PARKED')
+         OR t.created_at >= now() - ({{days}} * INTERVAL '1 day')
+      GROUP BY 1, 2
+      ORDER BY 3 DESC, 1, 2
+    template-tags:
+      days:
+        id: 3f0c6a52-9d1b-4a7e-b8c4-5e2a1f7d9b30
+        name: days
+        display-name: Days
+        type: number
+        default: '7'
 visualization_settings:
   graph.dimensions:
   - status
+  - provider
   graph.metrics:
   - payout_rows
   graph.x_axis.scale: ordinal
   graph.y_axis.title_text: Payout rows
   graph.show_values: true
+  stackable.stack_type: null
   series_settings:
-    payout_rows:
+    SimplePay:
       color: '#509EE3'
+    Pspay:
+      color: '#A989C5'
 parameters: []

@@ -1,7 +1,7 @@
 kind: card
 key: pca-topup-completion-time-over-time
 name: Top-up completion time over time
-description: Completion time (created to credited) of completed top-ups, as p50 / p90 / p99 per bucket in minutes, with the number of completions per bucket as bars. Bucketed by completion time, so a top-up that is stuck now appears only once it completes -- the aging and in-progress cards show the live side. A spike drawn from a handful of completions is weak evidence; check the bars. All providers combined, one row per provider attempt. Buckets follow the Granularity filter, Europe/Moscow.
+description: Completion time (created to credited) of completed top-ups by top-up provider, as p50 / p90 per bucket in minutes, with each provider's completions per bucket as bars. p99 is in the percentiles table. Pspay's clock starts when it receives the top-up. Bucketed by completion time, so a top-up that is stuck now appears only once it completes -- the aging and in-progress cards show the live side. A spike drawn from a handful of completions is weak evidence; check the bars. One row per provider attempt. Buckets follow the Granularity filter, Europe/Moscow.
 collection: pear-cider-automated
 type: question
 display: combo
@@ -13,8 +13,9 @@ dataset_query:
   stages:
   - lib/type: mbql.stage/native
     native: |
-      -- One row per provider attempt (topup_payout). credited_at is the dedicated credit timestamp
-      -- (V90); bucketing on it, not created_at, keeps the newest buckets honest while a provider stalls.
+      -- One row per provider attempt (topup_payout), so Pspay's span starts when it got the top-up.
+      -- credited_at is the dedicated credit timestamp (V90); bucketing on it, not created_at, keeps
+      -- the newest buckets honest while a provider stalls.
       -- tz-ok: created_at and credited_at are timestamptz; the bare now() compares timestamptz to timestamptz.
       WITH spine AS (
         SELECT generate_series(
@@ -23,16 +24,19 @@ dataset_query:
           {{granularity}}::text::interval) AS h),
       done AS (
         SELECT date_bin({{granularity}}::text::interval, (credited_at AT TIME ZONE 'Europe/Moscow'), TIMESTAMP '2000-01-03') AS h,
+               provider_code,
                EXTRACT(EPOCH FROM (credited_at - created_at)) / 60 AS minutes
         FROM topup_payout
         WHERE status = 'COMPLETED'
           AND credited_at IS NOT NULL
           AND credited_at >= ((SELECT min(h) FROM spine) AT TIME ZONE 'Europe/Moscow'))
       SELECT s.h AS at,
-             round(percentile_cont(0.50) WITHIN GROUP (ORDER BY d.minutes)::numeric, 1) AS p50_min,
-             round(percentile_cont(0.90) WITHIN GROUP (ORDER BY d.minutes)::numeric, 1) AS p90_min,
-             round(percentile_cont(0.99) WITHIN GROUP (ORDER BY d.minutes)::numeric, 1) AS p99_min,
-             count(d.minutes) AS completed
+             round((percentile_cont(0.50) WITHIN GROUP (ORDER BY d.minutes) FILTER (WHERE d.provider_code = 'simplepay'))::numeric, 1) AS simplepay_p50_min,
+             round((percentile_cont(0.90) WITHIN GROUP (ORDER BY d.minutes) FILTER (WHERE d.provider_code = 'simplepay'))::numeric, 1) AS simplepay_p90_min,
+             round((percentile_cont(0.50) WITHIN GROUP (ORDER BY d.minutes) FILTER (WHERE d.provider_code = 'pspay'))::numeric, 1) AS pspay_p50_min,
+             round((percentile_cont(0.90) WITHIN GROUP (ORDER BY d.minutes) FILTER (WHERE d.provider_code = 'pspay'))::numeric, 1) AS pspay_p90_min,
+             count(d.minutes) FILTER (WHERE d.provider_code = 'simplepay') AS simplepay_completed,
+             count(d.minutes) FILTER (WHERE d.provider_code = 'pspay') AS pspay_completed
       FROM spine s
       LEFT JOIN done d ON d.h = s.h
       GROUP BY 1
@@ -54,38 +58,54 @@ visualization_settings:
   graph.dimensions:
   - at
   graph.metrics:
-  - p50_min
-  - p90_min
-  - p99_min
-  - completed
+  - simplepay_p50_min
+  - simplepay_p90_min
+  - pspay_p50_min
+  - pspay_p90_min
+  - simplepay_completed
+  - pspay_completed
   graph.x_axis.scale: timeseries
   graph.y_axis.title_text: Completion time, min
   column_settings:
-    '["name","p50_min"]':
+    '["name","simplepay_p50_min"]':
       suffix: ' min'
-    '["name","p90_min"]':
+    '["name","simplepay_p90_min"]':
       suffix: ' min'
-    '["name","p99_min"]':
+    '["name","pspay_p50_min"]':
+      suffix: ' min'
+    '["name","pspay_p90_min"]':
       suffix: ' min'
   series_settings:
-    p50_min:
+    simplepay_p50_min:
       display: line
       axis: left
-      title: p50
-      color: '#88BF4D'
-    p90_min:
+      title: SimplePay p50
+      color: '#509EE3'
+    simplepay_p90_min:
       display: line
       axis: left
-      title: p90
-      color: '#F9D45C'
-    p99_min:
+      title: SimplePay p90
+      color: '#509EE3'
+      line.style: dashed
+    pspay_p50_min:
       display: line
       axis: left
-      title: p99
-      color: '#E03131'
-    completed:
+      title: Pspay p50
+      color: '#A989C5'
+    pspay_p90_min:
+      display: line
+      axis: left
+      title: Pspay p90
+      color: '#A989C5'
+      line.style: dashed
+    simplepay_completed:
       display: bar
       axis: right
-      title: Completions
-      color: '#DCDFE0'
+      title: SimplePay completions
+      color: '#C6DEF5'
+    pspay_completed:
+      display: bar
+      axis: right
+      title: Pspay completions
+      color: '#DDCFE9'
 parameters: []
