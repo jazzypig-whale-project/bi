@@ -17,7 +17,6 @@ dataset_query:
       -- COMPLETED, so summing completed rows never counts a top-up twice.
       -- Every bucket of the window is returned for SimplePay and Pspay, with 0 where nothing was paid;
       -- any other provider appears under its code once it has a completed top-up in the window.
-      -- tz-ok: credited_at is timestamptz; the bare now() below compares timestamptz to timestamptz.
       WITH spine AS (
         SELECT generate_series(
           date_bin({{granularity}}::text::interval, (now() AT TIME ZONE 'Europe/Moscow') - ({{days}} * INTERVAL '1 day'), TIMESTAMP '2000-01-03'),

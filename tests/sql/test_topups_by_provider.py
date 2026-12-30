@@ -54,3 +54,17 @@ def test_amount_uses_credit_time_not_creation_time(db):
 def test_amount_shows_a_new_provider_by_code(db):
     add_payout(db, "mts", "COMPLETED", 400)
     assert amounts(run(db, AMOUNT)) == {"SimplePay": 0, "Pspay": 0, "mts": 400}
+
+
+def test_amount_buckets_by_moscow_day(db):
+    # 00:30 Moscow is still the previous day in UTC.
+    yesterday = "date_trunc('day', now() AT TIME ZONE 'Europe/Moscow') - interval '1 day'"
+    add_payout(db, "simplepay", "COMPLETED", 500)
+    db.exec(f"UPDATE topup_payout SET credited_at = ({yesterday} + interval '30 minutes') AT TIME ZONE 'Europe/Moscow'")
+    [(expected,)] = db.rows(f"SELECT {yesterday}")
+    assert [day for day, _, amount in run(db, AMOUNT) if int(amount)] == [expected]
+
+
+def test_amount_ignores_a_provider_paid_only_before_the_window(db):
+    add_payout(db, "mts", "COMPLETED", 400, created="10 days")
+    assert amounts(run(db, AMOUNT)) == {"SimplePay": 0, "Pspay": 0}
