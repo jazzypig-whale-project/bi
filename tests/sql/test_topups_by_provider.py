@@ -58,6 +58,12 @@ def test_amount_shows_a_new_provider_by_code(db):
     assert amounts(run(db, AMOUNT)) == {"SimplePay": 0, "Pspay": 0, "mts": 400}
 
 
+def test_amount_orders_series_with_other_providers_last(db):
+    add_payout(db, "mts", "COMPLETED", 400)
+    providers = [provider for _, provider, _ in run(db, AMOUNT)]
+    assert providers == ["SimplePay", "Pspay", "mts"] * 4
+
+
 def test_amount_buckets_by_moscow_day(db):
     # 00:30 Moscow is still the previous day in UTC.
     yesterday = "date_trunc('day', now() AT TIME ZONE 'Europe/Moscow') - interval '1 day'"
@@ -82,6 +88,13 @@ def test_created_splits_a_failed_over_topup(db):
     # in_progress, completed, passed_on, refused, problem, total_rub
     assert created_totals(db, CREATED) == (0, 0, 1, 0, 0, 0)
     assert created_totals(db, CREATED + "-pspay") == (0, 1, 0, 0, 0, 700)
+
+
+def test_created_shows_the_last_exhausted_provider_as_problem(db):
+    message = add_payout(db, "simplepay", "EXHAUSTED", 700)
+    add_payout(db, "pspay", "EXHAUSTED", 700, message=message)
+    assert created_totals(db, CREATED) == (0, 0, 1, 0, 0, 0)
+    assert created_totals(db, CREATED + "-pspay") == (0, 0, 0, 0, 1, 700)
 
 
 def test_created_keeps_unrescued_attempts_out_of_passed_on(db):

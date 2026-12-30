@@ -1,7 +1,7 @@
 kind: card
 key: pca-topup-completion-time-percentiles
 name: Topup completion time percentiles
-description: created_at to credited_at for COMPLETED topups, one column per top-up provider. Pspay's clock starts when it receives the top-up. A provider without completions has empty cells. Shown as d/h/m/s.
+description: created_at to credited_at for COMPLETED topups, one column per top-up provider. Pspay's clock starts when it receives the top-up. A provider without completions has empty cells. Shown as d/h/m/s. Other providers are not shown.
 collection: pear-cider-automated
 type: question
 display: table

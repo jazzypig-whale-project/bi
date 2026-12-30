@@ -13,8 +13,8 @@ dataset_query:
   stages:
   - lib/type: mbql.stage/native
     native: |
-      -- topup_payout holds one row per (message_id, provider_code); only one of them can be
-      -- COMPLETED, so summing completed rows never counts a top-up twice.
+      -- topup_payout holds one row per (message_id, provider_code); normally only one of them is
+      -- COMPLETED; if two are, both are counted.
       -- Every bucket of the window is returned for SimplePay and Pspay, with 0 where nothing was paid;
       -- any other provider appears under its code once it has a completed top-up in the window.
       WITH spine AS (
@@ -42,7 +42,7 @@ dataset_query:
       CROSS JOIN series x
       LEFT JOIN paid p ON p.day = s.day AND p.provider = x.provider
       GROUP BY 1, 2
-      ORDER BY 1, 2
+      ORDER BY s.day, array_position(ARRAY['SimplePay', 'Pspay'], x.provider), x.provider
     template-tags:
       days:
         id: 1d8761ba-041e-4a59-8c18-4a6894954f7a

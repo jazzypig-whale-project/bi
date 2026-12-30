@@ -1,7 +1,7 @@
 kind: card
 key: pca-topup-completion-time-over-time
 name: Top-up completion time over time
-description: Completion time (created to credited) of completed top-ups by top-up provider, as p50 / p90 per bucket in minutes, with each provider's completions per bucket as bars. p99 is in the percentiles table. Pspay's clock starts when it receives the top-up. Bucketed by completion time, so a top-up that is stuck now appears only once it completes -- the aging and in-progress cards show the live side. A spike drawn from a handful of completions is weak evidence; check the bars. One row per provider attempt. Buckets follow the Granularity filter, Europe/Moscow.
+description: Completion time (created to credited) of completed top-ups by top-up provider, as p50 / p90 per bucket in minutes, with each provider's completions per bucket as bars. p99 is in the percentiles table. Pspay's clock starts when it receives the top-up. Bucketed by completion time, so a top-up that is stuck now appears only once it completes -- the aging and in-progress cards show the live side. A spike drawn from a handful of completions is weak evidence; check the bars. One row per provider attempt. Buckets follow the Granularity filter, Europe/Moscow. Other providers are not shown.
 collection: pear-cider-automated
 type: question
 display: combo
