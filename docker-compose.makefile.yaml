@@ -61,6 +61,9 @@ services:
       # Metabase не конвертирует, см. docs/FORMAT.md, "Timezone"). Раньше жило только как
       # состояние UI в metadata-volume; теперь воспроизводимо из кода.
       MB_REPORT_TIMEZONE: ${MB_REPORT_TIMEZONE:-Europe/Moscow}
+      # c3p0 pool size PER data source. Both sources (orchestrator, dealer) share the `metabase` role
+      # (CONNECTION LIMIT 20): sources x pool size must stay below it. Metabase default is 15.
+      MB_JDBC_DATA_WAREHOUSE_MAX_CONNECTION_POOL_SIZE: ${MB_JDBC_DATA_WAREHOUSE_MAX_CONNECTION_POOL_SIZE:-8}
       # Штатный Prometheus-эндпоинт Metabase (OSS, начиная с v0.44.4): отдельный listener
       # http://metabase:8282/metrics. Наружу порт НЕ публикуем — только внутри сети `bi`
       # (на проде его проксирует nginx-tls: location = /metrics, allow только адрес монитора).
