@@ -1,7 +1,7 @@
 kind: card
 key: pca-topup-completion-time-percentiles
 name: Topup completion time percentiles
-description: created_at to credited_at for COMPLETED topups. Shown as d/h/m/s.
+description: created_at to credited_at for COMPLETED topups, one column per top-up provider. Pspay's clock starts when it receives the top-up. A provider without completions has empty cells. Shown as d/h/m/s. Other providers are not shown.
 collection: pear-cider-automated
 type: question
 display: table
@@ -13,25 +13,34 @@ dataset_query:
   stages:
   - lib/type: mbql.stage/native
     native: |
+      -- One row per provider attempt (topup_payout), so a span starts when that provider got the top-up.
       -- credited_at is the dedicated credit timestamp (V90); both endpoints are timestamptz.
       -- tz-ok: created_at and credited_at are timestamptz; the bare now() compares timestamptz to timestamptz.
       WITH spans AS (
-        SELECT EXTRACT(EPOCH FROM (t.credited_at - t.created_at)) AS seconds
+        SELECT t.provider_code, EXTRACT(EPOCH FROM (t.credited_at - t.created_at)) AS seconds
         FROM topup_payout t
         WHERE t.status = 'COMPLETED'
           AND t.credited_at >= now() - ({{days}} * INTERVAL '1 day')),
       pct AS (
-        SELECT percentile_cont(ARRAY[0.50, 0.75, 0.90, 0.95, 0.99])
-                 WITHIN GROUP (ORDER BY seconds) AS p
-        FROM spans)
+        SELECT q.label, s.provider_code,
+               percentile_cont(q.fraction) WITHIN GROUP (ORDER BY s.seconds) AS value
+        FROM (VALUES ('p50', 0.50), ('p75', 0.75), ('p90', 0.90), ('p95', 0.95), ('p99', 0.99)) AS q(label, fraction)
+        LEFT JOIN spans s ON true
+        GROUP BY q.label, q.fraction, s.provider_code),
+      shown AS (
+        SELECT label, provider_code,
+               CASE
+                 WHEN value < 60 THEN round(value)::text || 's'
+                 WHEN value < 3600 THEN floor(value / 60)::text || 'm ' || round(value - floor(value / 60) * 60)::text || 's'
+                 WHEN value < 86400 THEN floor(value / 3600)::text || 'h ' || floor((value - floor(value / 3600) * 3600) / 60)::text || 'm'
+                 ELSE floor(value / 86400)::text || 'd ' || floor((value - floor(value / 86400) * 86400) / 3600)::text || 'h'
+               END AS duration
+        FROM pct)
       SELECT label AS percentile,
-             CASE
-               WHEN value < 60 THEN round(value)::text || 's'
-               WHEN value < 3600 THEN floor(value / 60)::text || 'm ' || round(value - floor(value / 60) * 60)::text || 's'
-               WHEN value < 86400 THEN floor(value / 3600)::text || 'h ' || floor((value - floor(value / 3600) * 3600) / 60)::text || 'm'
-               ELSE floor(value / 86400)::text || 'd ' || floor((value - floor(value / 86400) * 86400) / 3600)::text || 'h'
-             END AS duration
-      FROM pct, LATERAL unnest(ARRAY['p50', 'p75', 'p90', 'p95', 'p99'], p) AS t(label, value)
+             max(duration) FILTER (WHERE provider_code = 'simplepay') AS "SimplePay",
+             max(duration) FILTER (WHERE provider_code = 'pspay')     AS "Pspay"
+      FROM shown
+      GROUP BY label
       ORDER BY percentile
     template-tags:
       days:

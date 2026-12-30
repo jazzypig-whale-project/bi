@@ -282,6 +282,21 @@ cards:
   pca-foreign-sales-face-value-by-day-total:
     id: 213
     entity_id: eE2BNO1Oufx8XfsWBzwID
+  pca-topups-aging-pspay:
+    id: 221
+    entity_id: 0LR0WsP8ixmwq8DrRyAnM
+  pca-topups-completed-amount-by-provider:
+    id: 222
+    entity_id: 5-fA4Hkogda7W89BKXxd3
+  pca-topups-created-by-hour-pspay:
+    id: 223
+    entity_id: aey_NkqGuguv7JPpZ_YEr
+  pca-topups-in-progress-count-pspay:
+    id: 224
+    entity_id: jUEV3pIhSiUOtlVgx_mzZ
+  pca-topups-in-progress-rub-pspay:
+    id: 225
+    entity_id: 1d_wmpimVwZOyI6Q57J5u
 dashboards:
   pear-cider-by-erjan-solutions:
     id: 5
@@ -407,5 +422,10 @@ dashboards:
       dc-heading-topups-provider-deposits: 126
       dc-provider-deposit-total: 127
       dc-provider-deposits: 128
+      dc-topups-completed-amount-by-provider: 218
+      dc-topups-in-progress-count-pspay: 219
+      dc-topups-in-progress-rub-pspay: 220
+      dc-topups-created-by-hour-pspay: 221
+      dc-topups-aging-pspay: 222
     id: 8
     entity_id: tjgmZlVsggY9hQWW3CDUZ
