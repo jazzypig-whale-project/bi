@@ -1,6 +1,6 @@
 -- Minimal copy of the orchestrator app schema: only the tables and columns the what-if card
 -- reads. Names and types are copied from the orchestrator migrations (V2, V3, V38, V52, V98,
--- V130, V153). No FKs.
+-- V130, V153; topup_payout: V51, V90). No FKs.
 
 CREATE TABLE task (
     status       varchar   NOT NULL,
@@ -150,4 +150,17 @@ CREATE TABLE dealer_pack_line (
     face_amount   bigint  NULL,
     face_currency varchar NULL,
     quantity      int     NULL
+);
+
+-- Read by the Top-ups tab cards. Columns and types copied from orchestrator migrations V51 and V90.
+CREATE TABLE topup_payout (
+    id            bigserial   PRIMARY KEY,
+    message_id    uuid        NOT NULL,
+    amount        bigint      NOT NULL,
+    provider_code text        NOT NULL,
+    status        text        NOT NULL,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    updated_at    timestamptz NOT NULL DEFAULT now(),
+    credited_at   timestamptz NULL,
+    UNIQUE (message_id, provider_code)
 );
