@@ -1,11 +1,11 @@
-# BI-стек, БАЗА: Metabase + отдельный Postgres под его метаданные. Общее для обоих режимов.
-# nginx — в оверрайдах: docker-compose.local.yaml (plain http, loopback :8080, тесты на рабочей
-# машине) и docker-compose.prod.yaml (nginx-certbot, TLS :8443, + подключение к app-БД). Метадата
-# Metabase живёт в СВОЁМ bi-postgres; app-БД `orchestrator` трогаем только read-only (prod-оверрайд).
-# ⛔ См. CLAUDE.md: не уронить прод-БД ни в каком виде.
+# BI stack, BASE: Metabase + a separate Postgres for its metadata. Common to both modes.
+# nginx is in the overrides: docker-compose.local.yaml (plain http, loopback :8080, tests on a
+# workstation) and docker-compose.prod.yaml (nginx-certbot, TLS :8443, + connection to the app DB). Metabase
+# metadata lives in its OWN bi-postgres; the `orchestrator` app DB is touched only read-only (prod override).
+# ⛔ See CLAUDE.md: do not take down the prod DB in any way.
 name: bi
 
-# label-schema: версия/дата/ref прокидываются из Makefile-макроса (BUILD_DATE/VERSION/VCS_REF).
+# label-schema: version/date/ref are passed in from the Makefile macro (BUILD_DATE/VERSION/VCS_REF).
 x-labels: &x-labels
   labels:
     org.label-schema.schema-version: "1.0"
@@ -23,7 +23,7 @@ services:
     environment:
       POSTGRES_DB: ${MB_DB_DBNAME:-metabase}
       POSTGRES_USER: ${MB_DB_USER:-metabase}
-      POSTGRES_PASSWORD: ${MB_DB_PASS:?MB_DB_PASS required (см. .env.example)}
+      POSTGRES_PASSWORD: ${MB_DB_PASS:?MB_DB_PASS required (see .env.example)}
     volumes:
       - bi-pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -45,32 +45,32 @@ services:
       bi-postgres:
         condition: service_healthy
     environment:
-      # Метаданные Metabase — в ОТДЕЛЬНОМ bi-postgres (H2 в проде запрещена).
+      # Metabase metadata is in a SEPARATE bi-postgres (H2 is forbidden in prod).
       MB_DB_TYPE: postgres
       MB_DB_HOST: bi-postgres
       MB_DB_PORT: 5432
       MB_DB_DBNAME: ${MB_DB_DBNAME:-metabase}
       MB_DB_USER: ${MB_DB_USER:-metabase}
-      MB_DB_PASS: ${MB_DB_PASS:?MB_DB_PASS required (см. .env.example)}
-      # Кап JVM явно (иначе heap до 25% RAM хоста). mem_limit ниже — второй рубеж через cgroup.
+      MB_DB_PASS: ${MB_DB_PASS:?MB_DB_PASS required (see .env.example)}
+      # Cap the JVM explicitly (otherwise heap up to 25% of host RAM). mem_limit below is the second line via cgroup.
       MB_JAVA_OPTS: -Xmx${METABASE_XMX:-1g}
-      # База = локальный тест (metabase напрямую на loopback); prod-оверрайд ставит https://<домен>:8443/.
+      # Base = local test (metabase directly on loopback); the prod override sets https://<domain>:8443/.
       MB_SITE_URL: ${MB_SITE_URL:-http://localhost:3000/}
       MB_JETTY_HOST: 0.0.0.0
-      # Report timezone — влияет только на отображение timestamptz-колонок (naive timestamp
-      # Metabase не конвертирует, см. docs/FORMAT.md, "Timezone"). Раньше жило только как
-      # состояние UI в metadata-volume; теперь воспроизводимо из кода.
+      # Report timezone — affects only the display of timestamptz columns (Metabase does not convert
+      # naive timestamps, see docs/FORMAT.md, "Timezone"). Previously lived only as
+      # UI state in the metadata volume; now reproducible from code.
       MB_REPORT_TIMEZONE: ${MB_REPORT_TIMEZONE:-Europe/Moscow}
       # c3p0 pool size PER data source. Both sources (orchestrator, dealer) share the `metabase` role
       # (CONNECTION LIMIT 20): sources x pool size must stay below it. Metabase default is 15.
       MB_JDBC_DATA_WAREHOUSE_MAX_CONNECTION_POOL_SIZE: ${MB_JDBC_DATA_WAREHOUSE_MAX_CONNECTION_POOL_SIZE:-8}
-      # Штатный Prometheus-эндпоинт Metabase (OSS, начиная с v0.44.4): отдельный listener
-      # http://metabase:8282/metrics. Наружу порт НЕ публикуем — только внутри сети `bi`
-      # (на проде его проксирует nginx-tls: location = /metrics, allow только адрес монитора).
-      # ⚠ /metrics на обычном порту 3000 — это НЕ метрики, а HTML одностраничного приложения.
+      # Metabase's built-in Prometheus endpoint (OSS, since v0.44.4): a separate listener
+      # http://metabase:8282/metrics. The port is NOT published outside — only within the `bi` network
+      # (on prod nginx-tls proxies it: location = /metrics, allow only the monitor address).
+      # ⚠ /metrics on the regular port 3000 is NOT metrics but the HTML of the single-page app.
       MB_PROMETHEUS_SERVER_PORT: ${MB_PROMETHEUS_SERVER_PORT:-8282}
     volumes:
-      # Entropy-фикс: без него старт JVM блокируется на /dev/random.
+      # Entropy fix: without it the JVM start blocks on /dev/random.
       - /dev/urandom:/dev/random:ro
     healthcheck:
       test: ["CMD", "curl", "--fail", "-I", "http://localhost:3000/api/health"]

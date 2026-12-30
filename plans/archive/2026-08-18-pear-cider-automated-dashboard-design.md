@@ -108,15 +108,15 @@ The dashboard declares one parameter, `days`, of type number, default `7`, mappe
 
 | Existing card | New card |
 | --- | --- |
-| Сумма номиналов сертификатов по дням | Certificate face value by day |
-| Количество отправленных сертификатов | Certificates sent by hour |
-| Оборот сертификатов по номиналам | Certificate turnover by denomination |
-| Количество проданных сертификатов по номиналам | Certificates sold by denomination |
-| Распределение продаж по партнерам | Sales distribution by partner |
-| Средний чек по дням | Average check by day |
-| Доступные сертификаты в пуле **+** Certificates in pool | Certificates in pool by denomination (merged) |
-| Очередь генерации сертификатов | Production queue by denomination |
-| Сумма пула сертификатов | Pool total value |
+| summa-nominalov-sertifikatov-po-dnyam | Certificate face value by day |
+| kolichestvo-otpravlennykh-sertifikatov | Certificates sent by hour |
+| oborot-sertifikatov-po-nominalam | Certificate turnover by denomination |
+| kolichestvo-prodannykh-sertifikatov-po-nominalam | Certificates sold by denomination |
+| raspredelenie-prodazh-po-partneram | Sales distribution by partner |
+| sredniy-chek-po-dnyam | Average check by day |
+| dostupnye-sertifikaty-v-pule **+** Certificates in pool | Certificates in pool by denomination (merged) |
+| ochered-generatsii-sertifikatov | Production queue by denomination |
+| summa-pula-sertifikatov | Pool total value |
 
 Two merges reduce the count: the pool-by-denomination metric existed twice (a table and
 an unused pie), and the by-day "certificates sent" card is superseded by its hourly form,

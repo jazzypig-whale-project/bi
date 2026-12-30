@@ -2110,7 +2110,7 @@ split, so all nine clients are kept (spec §6 card 19):
 kind: card
 key: pca-sales-distribution-by-partner
 name: Sales distribution by partner
-description: Order value per API client, all clients, all time. Translated from "Распределение продаж по партнерам".
+description: Order value per API client, all clients, all time.
 collection: pear-cider-automated
 type: question
 display: bar

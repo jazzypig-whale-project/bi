@@ -1,30 +1,30 @@
-# Секреты — НИКОГДА в git (см. CLAUDE.md, железное условие)
+# Secrets — NEVER in git (see CLAUDE.md, hard constraint)
 .env
 *.env
 !.env.example
 nginx/creds.htpasswd
 !nginx/creds.htpasswd.example
-# TLS: креды Spaceship (секрет) и рендерённый per-env vhost — не в git; шаблоны/примеры — да
+# TLS: Spaceship creds (secret) and the rendered per-env vhost — not in git; templates/examples — yes
 nginx/spaceship.ini
 nginx/user_conf.d/bi.conf
 *.key
 *.pem
 secrets/
 
-# Бэкапы метадата-БД (могут содержать данные) + ключ шифрования
+# Metadata DB backups (may contain data) + encryption key
 *.dump
 *.dump.enc
 backups/
 
-# Данные Postgres-метаданных (том)
+# Postgres metadata data (volume)
 pgdata/
 data/
 
-# Мусор
+# Junk
 *.log
 .DS_Store
 
-# Metabase-as-code (mbc/mbcode) — Python tooling, не переносимо между путями
+# Metabase-as-code (mbc/mbcode) — Python tooling, not portable between paths
 .venv/
 __pycache__/
 *.pyc

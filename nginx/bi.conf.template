@@ -1,11 +1,11 @@
-# Шаблон TLS-vhost для nginx-certbot. Makefile `tls-up` рендерит его → bi.conf (git-ignored),
-# подставляя ${BI_DOMAIN} из .env (envsubst только по BI_DOMAIN, nginx-$переменные не трогает).
-# jonasal/nginx-certbot сам выпускает/продлевает серт для server_name ниже (DNS-01 Spaceship),
-# редирект http→https и т.п. — из своего встроенного конфига. Мы объявляем только TLS-vhost.
+# TLS vhost template for nginx-certbot. Makefile `tls-up` renders it → bi.conf (git-ignored),
+# substituting ${BI_DOMAIN} from .env (envsubst only on BI_DOMAIN, nginx $variables are untouched).
+# jonasal/nginx-certbot itself issues/renews the cert for the server_name below (DNS-01 Spaceship),
+# the http→https redirect etc. come from its built-in config. We declare only the TLS vhost.
 
-# WebSocket-апгрейд: Connection проставляем ТОЛЬКО когда клиент реально просит upgrade
-# (иначе форс `Connection: upgrade` на каждый запрос рвёт keep-alive). map — http-уровень,
-# user_conf.d включается внутри http{}, так что здесь валиден. $http_upgrade envsubst не трогает.
+# WebSocket upgrade: set Connection ONLY when the client really asks for an upgrade
+# (otherwise forcing `Connection: upgrade` on every request breaks keep-alive). map is http-level,
+# user_conf.d is included inside http{}, so it is valid here. envsubst does not touch $http_upgrade.
 map $http_upgrade $bi_conn_upgrade {
     default upgrade;
     ''      close;
@@ -23,27 +23,27 @@ server {
 
     client_max_body_size 100m;
 
-    # Health без авторизации (для мониторинга площадки) — отдаёт только {"status":...}.
+    # Health without authorization (for site monitoring) — returns only {"status":...}.
     location = /api/health {
         auth_basic off;
         proxy_pass http://metabase:3000/api/health;
         proxy_set_header Host $host;
     }
 
-    # Prometheus-метрики Metabase (штатный эндпоинт на отдельном порту 8282, см. compose:
-    # MB_PROMETHEUS_SERVER_PORT). Скрейперу нечем предъявить basic-auth → auth_basic off,
-    # вместо пароля фильтр по адресам мониторов (единственные клиенты эндпоинта), остальным 403.
-    # ⚠ Проксируем именно :8282 — /metrics на :3000 отдаёт HTML одностраничного приложения.
-    # ⚠ Мониторов ДВА (третий — nsb03, замена второго до его вывода), и второй нужен здесь не для
-    # симметрии: резервный сборщик, который видит
-    # меньше основного, показывает пустые панели ровно в тот момент, когда основной мёртв и в его
-    # Grafana уже не посмотреть. Замерено 09.10.2026: с первого адреса /metrics отдавал 200, со
-    # второго 403 — то есть отказ приходил ответом nginx, а не таймаутом, файрвол был уже открыт.
+    # Metabase Prometheus metrics (built-in endpoint on separate port 8282, see compose:
+    # MB_PROMETHEUS_SERVER_PORT). The scraper has no way to present basic-auth → auth_basic off,
+    # instead of a password a filter by monitor addresses (the only clients of the endpoint), 403 for the rest.
+    # ⚠ We proxy exactly :8282 — /metrics on :3000 returns the HTML of the single-page app.
+    # ⚠ There are TWO monitors (the third is nsb03, replacing the second before its retirement), and the second is
+    # needed here not for symmetry: a standby collector that sees
+    # less than the primary shows empty panels exactly when the primary is dead and its
+    # Grafana can no longer be checked. Measured 09.10.2026: from the first address /metrics returned 200, from
+    # the second 403 — that is, the refusal came as an nginx response, not a timeout, the firewall was already open.
     location = /metrics {
         auth_basic off;
-        allow 31.76.84.5;        # монитор 1
-        allow 178.250.186.94;    # монитор 2 (резервный сборщик)
-        allow 178.250.186.158;   # монитор 3 (nsb03, замена nsb02)
+        allow 31.76.84.5;        # monitor 1
+        allow 178.250.186.94;    # monitor 2 (standby collector)
+        allow 178.250.186.158;   # monitor 3 (nsb03, replaces nsb02)
         deny all;
 
         proxy_pass http://metabase:8282/metrics;
@@ -52,7 +52,7 @@ server {
         proxy_set_header X-Real-IP  $remote_addr;
     }
 
-    # Всё остальное — за basic-auth (доступ с разных IP → фильтр = пароль, не iptables).
+    # Everything else — behind basic-auth (access from different IPs → the filter is a password, not iptables).
     location / {
         auth_basic "BI — restricted";
         auth_basic_user_file /etc/nginx/creds.htpasswd;

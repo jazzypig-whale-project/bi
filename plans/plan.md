@@ -1,87 +1,87 @@
 # plans/plan.md — bi (Metabase)
 
-Единственный список задач, сверху вниз по приоритету. Дизайны — `active/`, ресёрч — `research/`,
-аудиты — `audits/`. Второго списка не заводить.
+The single task list, top-down by priority. Designs are in `active/`, research in `research/`,
+audits in `audits/`. Do not start a second list.
 
-> ⛔ **Сквозное условие всех задач: НЕЛЬЗЯ УРОНИТЬ ПРОД-БД `orchestrator` НИ В КАКОМ ВИДЕ.**
-> Подключение к ней — только read-only юзер + тайм-ауты, и только в фазе 4. См. `../CLAUDE.md`.
+> ⛔ **Cross-cutting condition of all tasks: NEVER TAKE DOWN THE `orchestrator` PROD DB IN ANY WAY.**
+> Connection to it — only a read-only user + timeouts, and only in phase 4. See `../CLAUDE.md`.
 
-## Контекст (из ресёрча)
+## Context (from research)
 
-- App-БД: PostgreSQL 16.14, контейнер `orchestrator-postgres-1`, база `orchestrator`, **порт наружу
-  НЕ проброшен** (loopback `127.0.0.1:5432`) → co-located Metabase входит в сеть `orchestrator_default`
-  без экспозиции. Разбор: [`research/metabase-api-server-state-2026-07-27.md`](research/metabase-api-server-state-2026-07-27.md).
-- Вариант A (рядом на api) выбран: ~2 ГБ RAM / 1–2 vCPU / ~2 ГБ диск, влезает в свободные ресурсы
-  api (6 vCPU, ~14 ГБ свободно). Футпринт/сравнение A vs B:
+- App DB: PostgreSQL 16.14, container `orchestrator-postgres-1`, database `orchestrator`, **port NOT
+  published outside** (loopback `127.0.0.1:5432`) → co-located Metabase joins the `orchestrator_default` network
+  without exposure. Analysis: [`research/metabase-api-server-state-2026-07-27.md`](research/metabase-api-server-state-2026-07-27.md).
+- Option A (next to it on api) picked: ~2 GB RAM / 1–2 vCPU / ~2 GB disk, fits into the free resources of
+  api (6 vCPU, ~14 GB free). Footprint/comparison of A vs B:
   [`research/metabase-deployment-options-2026-07-27.md`](research/metabase-deployment-options-2026-07-27.md).
 
-## Фаза 1 — Локальный стек, БЕЗ прод-БД — ✅ закрыта
+## Phase 1 — Local stack, WITHOUT the prod DB — ✅ closed
 
-- [x] `docker-compose.makefile.yaml`: `metabase` (сток `v0.60.7`, `/dev/urandom`,
+- [x] `docker-compose.makefile.yaml`: `metabase` (stock `v0.60.7`, `/dev/urandom`,
       `mem_limit 2048M`, `MB_JAVA_OPTS -Xmx1g`, healthcheck `/api/health`, `depends_on bi-postgres healthy`)
-      + `bi-postgres` (ОТДЕЛЬНЫЙ, `16.11`) + `nginx` (`1.28-alpine`, basic-auth). Сеть `bi`, volume
-      `bi-pgdata`, label-schema. Обвязка Makefile (BUILDKIT/VERSION).
+      + `bi-postgres` (SEPARATE, `16.11`) + `nginx` (`1.28-alpine`, basic-auth). Network `bi`, volume
+      `bi-pgdata`, label-schema. Makefile wiring (BUILDKIT/VERSION).
 - [x] `nginx/conf.d/metabase.conf` (reverse-proxy → `metabase:3000` + `auth_basic` + `creds.htpasswd`),
-      `creds.htpasswd.example`. TLS — по площадке (фаза 2/3, см. research/bi-two-nginx-tls).
+      `creds.htpasswd.example`. TLS — per site (phase 2/3, see research/bi-two-nginx-tls).
 - [x] `Makefile` (up/down/destroy/config/logs/ps/htpasswd) + `.env.example` + `.gitignore`.
-- [x] **Локальный прогон ПРОЙДЕН 27.07:** без creds→401, с creds→200, `/api/health`→ok, метадата в
-      bi-postgres (160 таблиц, лог «PostgreSQL 16.11 application database ✅»), прод-БД не задета.
+- [x] **Local run PASSED 27.07:** without creds→401, with creds→200, `/api/health`→ok, metadata in
+      bi-postgres (160 tables, log "PostgreSQL 16.11 application database ✅"), prod DB not affected.
 - [x] `README.md` — quickstart (copy .env.example, make htpasswd, make up).
-- [x] Шифр-бэкап метадаты `scripts/db/{db-dump-and-encrypt,db-decrypt-and-restore}.sh` + `make backup/restore` (one-shot postgres-контейнер, AES-256). Проверено 27.07: backup→584K, расшифровка верным ключом→валидный дамп (291 табл.), неверным→мусор.
+- [x] Encrypted metadata backup `scripts/db/{db-dump-and-encrypt,db-decrypt-and-restore}.sh` + `make backup/restore` (one-shot postgres container, AES-256). Checked 27.07: backup→584K, decryption with the right key→valid dump (291 tables), with a wrong one→garbage.
 
-## Фаза 2 — Раскатка на dev — ✅ HTTP-стек готов (внешний TLS отложен на прод)
+## Phase 2 — Rollout to dev — ✅ HTTP stack ready (external TLS postponed to prod)
 
-Ландшафт api-dev (`91.196.35.191`, зеркало прода): app+postgres(`127.0.0.1:5432`)+rabbitmq +
-nginx приложения (`jonasal/nginx-certbot`, host-network, **владеет 80/443**). 6 vCPU / ~14.5 ГБ своб.
-DNS `bi-dev.apple-certificate.solutions → 91.196.35.191` готов. Доступ к БД приложения в фазе 2 НЕ трогаем.
+api-dev landscape (`91.196.35.191`, mirror of prod): app+postgres(`127.0.0.1:5432`)+rabbitmq +
+application nginx (`jonasal/nginx-certbot`, host network, **owns 80/443**). 6 vCPU / ~14.5 GB free.
+DNS `bi-dev.apple-certificate.solutions → 91.196.35.191` is ready. The application DB is NOT touched in phase 2.
 
-**Механизм деплоя — решено: git clone/pull на хосте + compose.** api-dev тянет bi по HTTPS+PAT
-(`~/.git-credentials`, credential.helper=store) — проверено `git ls-remote` (SSH-к-GitHub не настроен).
+**Deploy mechanism — decided: git clone/pull on the host + compose.** api-dev pulls bi over HTTPS+PAT
+(`~/.git-credentials`, credential.helper=store) — checked with `git ls-remote` (SSH to GitHub is not set up).
 
-- [x] На api-dev `git clone` в `/opt/bi` (HTTPS+PAT). Docker — через sudo (ops не в docker-группе).
-- [x] `.env` (MB_DB_PASS + BI_BACKUP_ENCRYPT_PASSWORD) + `make htpasswd` (dev-креды, скрытый ввод).
-- [x] `make up` (профиль http, `nginx` на `127.0.0.1:8088`); UI проверен по SSH-туннелю (basic-auth) 27.07 —
-      без creds 401, вход ок, метадата в bi-postgres, прод-БД не задета.
-- [ ] Тест источника данных — на DEV-БД (если безопасно), НЕ на прод-БД. (Полноценно — фаза 4.)
+- [x] On api-dev `git clone` into `/opt/bi` (HTTPS+PAT). Docker — via sudo (ops is not in the docker group).
+- [x] `.env` (MB_DB_PASS + BI_BACKUP_ENCRYPT_PASSWORD) + `make htpasswd` (dev creds, hidden input).
+- [x] `make up` (http profile, `nginx` on `127.0.0.1:8088`); UI checked through an SSH tunnel (basic-auth) 27.07 —
+      401 without creds, login ok, metadata in bi-postgres, prod DB not affected.
+- [ ] Data source test — on the DEV DB (if safe), NOT on the prod DB. (In full — phase 4.)
 
-⛔ **Внешний TLS на dev — НЕ делаем** (решение владельца 27.07). Причина: **DNS-01 через Spaceship из
-РФ невозможен** — RF-хост не дозванивается до API Spaceship (за Cloudflare → 403, замер 27.07); плюс
-образ jonasal не знает аутентификатор `spaceship`. Dev доступен только по SSH-туннелю к `:8088`.
-Внешний TLS переносится на прод (фаза 3), путь выберем там.
+⛔ **External TLS on dev — NOT doing it** (owner's decision 27.07). Reason: **DNS-01 through Spaceship from
+Russia is impossible** — a Russian host cannot reach the Spaceship API (behind Cloudflare → 403, measured 27.07); plus
+the jonasal image does not know the `spaceship` authenticator. Dev is reachable only through an SSH tunnel to `:8088`.
+External TLS moves to prod (phase 3), the way is picked there.
 
-## Фаза 3 — Прод, БЕЗ подключения к прод-БД — ✅ закрыта 27.07.2026
+## Phase 3 — Prod, WITHOUT a connection to the prod DB — ✅ closed 27.07.2026
 
-- [x] Стек развёрнут рядом с приложением на `api.apple-certificate.solutions` (`make prod-tls-up`):
-      metabase + свой bi-postgres + nginx-tls. Приложению не мешает (mem_limit применены, на хосте ~12 ГБ своб.).
-- [x] Порт 3000 наружу НЕ опубликован (проверено `curl`→refused); единственный вход — nginx+basic-auth (root→401).
-- [x] **TLS — решение B (DNS-01 Spaceship) СРАБОТАЛО НА ПРОДЕ.** Прежняя запись «отменено» верна только
-      для **dev** (api-dev, cf-ray FRA → 403). **Прод (api, cf-ray ARN) до API Spaceship дозванивается** —
-      боевой ECDSA-серт `bi.apple-certificate.solutions` выпущен по DNS-01 (staging→прод), автопродление
-      jonasal'ом. Фиксы, которых не хватало: `CERTBOT_DNS_AUTHENTICATORS=spaceship`, креды в `spaceship.ini`,
-      шаблон vhost вынесен из `user_conf.d`. Разбор dev-провала — `research/bi-two-nginx-tls-2026-07-27.md`.
-- [x] **Внешний доступ открыт**: `:8443` наружу (`BI_HTTPS_PORT=8443`), firewall — правило `iptables_rules_bi`
-      в **репо vps** `group_vars/api_prd.yaml` (DOCKER-USER RETURN по `--ctorigdstport 8443`, prod-only),
-      `make iptables`. Проверено снаружи (2 точки): `/api/health`→200, `/`→401, серт валиден. `MB_SITE_URL`
-      с портом `:8443` (иначе Metabase редиректит на `:443` → 403 nginx приложения).
+- [x] Stack deployed next to the application on `api.apple-certificate.solutions` (`make prod-tls-up`):
+      metabase + own bi-postgres + nginx-tls. Does not disturb the application (mem_limit applied, ~12 GB free on the host).
+- [x] Port 3000 is NOT published outside (checked `curl`→refused); the only entry is nginx+basic-auth (root→401).
+- [x] **TLS — solution B (DNS-01 Spaceship) WORKED ON PROD.** The earlier "cancelled" record holds only
+      for **dev** (api-dev, cf-ray FRA → 403). **Prod (api, cf-ray ARN) does reach the Spaceship API** —
+      the real ECDSA cert for `bi.apple-certificate.solutions` was issued via DNS-01 (staging→prod), auto-renewal
+      by jonasal. The missing fixes: `CERTBOT_DNS_AUTHENTICATORS=spaceship`, creds in `spaceship.ini`,
+      vhost template moved out of `user_conf.d`. Analysis of the dev failure — `research/bi-two-nginx-tls-2026-07-27.md`.
+- [x] **External access opened**: `:8443` outside (`BI_HTTPS_PORT=8443`), firewall — rule `iptables_rules_bi`
+      in the **vps repo** `group_vars/api_prd.yaml` (DOCKER-USER RETURN by `--ctorigdstport 8443`, prod-only),
+      `make iptables`. Checked from outside (2 points): `/api/health`→200, `/`→401, cert valid. `MB_SITE_URL`
+      with port `:8443` (otherwise Metabase redirects to `:443` → 403 from the application's nginx).
 
-## Фаза 4 — Боевое подключение к app-БД — ✅ закрыта 27.07.2026
+## Phase 4 — Live connection to the app DB — ✅ closed 27.07.2026
 
-> На ПРОД роль создана **вручную** (`docker exec ... psql`, тот же DDL из `create-metabase-user.sh`), а
-> НЕ выкатом оркестратора из `main` — в `main` могут быть неотрелиженные изменения приложения, катать его
-> на прод нельзя. Пароль сведён с `METABASE_DB_PASSWORD` в `/opt/orchestrator/.env` (совпал по sha) — чтобы
-> будущий выкат main (идемпотентный `metabase-db-user`) не перезаписал пароль и не сломал коннект.
+> On PROD the role was created **by hand** (`docker exec ... psql`, the same DDL from `create-metabase-user.sh`), and
+> NOT by deploying the orchestrator from `main` — `main` may carry unreleased application changes, it must not be rolled
+> to prod. The password is reconciled with `METABASE_DB_PASSWORD` in `/opt/orchestrator/.env` (matched by sha) — so that
+> a future main deploy (idempotent `metabase-db-user`) does not overwrite the password and break the connection.
 
-- [x] Read-only роль `metabase` в **ПРОД**-БД: НЕ superuser, CONNECT/USAGE/SELECT на `public`,
-      `ALTER DEFAULT PRIVILEGES` (будущие таблицы), `statement_timeout=30s`, `idle_in_transaction=60s`.
-      **+ hardening по аудиту 27.07:** `CONNECTION LIMIT 20` (не выест пул app-БД, `max_connections=100`)
-      и `lock_timeout=15s`. Всё закодифицировано в `orchestrator/db/create-metabase-user.sh`.
-- [x] `docker-compose.makefile.prod.yaml`: metabase ∈ `bi` + `orchestrator_default`; источник `postgres:5432/orchestrator`
-      подключён в UI под ролью `metabase` — синхронизировано **20 таблиц**, чтение работает.
-- [x] Проверено по SSH-туннелю до открытия iptables; аудит подтвердил read-only на живом проде (роль
-      писать/DDL/лочить app-БД не может). Откат — `DROP ROLE metabase` + отцепить сеть.
-- [x] **Аудиты (чистые агенты) 27.07:** `AUDIT-bi-firewall-8443-2026-07-27.md` (firewall — дефектов нет),
-      `AUDIT-bi-prod-deploy-2026-07-27.md` (прод-БД — целостности ничего не угрожает; F1/F2 применены,
-      F3 TEMP-via-PUBLIC и F5 default-ACL приняты как низкий риск).
+- [x] Read-only role `metabase` in the **PROD** DB: NOT superuser, CONNECT/USAGE/SELECT on `public`,
+      `ALTER DEFAULT PRIVILEGES` (future tables), `statement_timeout=30s`, `idle_in_transaction=60s`.
+      **+ hardening after the 27.07 audit:** `CONNECTION LIMIT 20` (does not eat up the app DB pool, `max_connections=100`)
+      and `lock_timeout=15s`. All codified in `orchestrator/db/create-metabase-user.sh`.
+- [x] `docker-compose.makefile.prod.yaml`: metabase ∈ `bi` + `orchestrator_default`; source `postgres:5432/orchestrator`
+      connected in the UI under the role `metabase` — **20 tables** synced, reading works.
+- [x] Checked through an SSH tunnel before opening iptables; the audit confirmed read-only on live prod (the role
+      cannot write/DDL/lock the app DB). Rollback — `DROP ROLE metabase` + detach the network.
+- [x] **Audits (clean agents) 27.07:** `AUDIT-bi-firewall-8443-2026-07-27.md` (firewall — no defects),
+      `AUDIT-bi-prod-deploy-2026-07-27.md` (prod DB — nothing threatens integrity; F1/F2 applied,
+      F3 TEMP-via-PUBLIC and F5 default-ACL accepted as low risk).
 
 ## Cards
 
@@ -93,8 +93,13 @@ DNS `bi-dev.apple-certificate.solutions → 91.196.35.191` готов. Дост�
       [`active/2026-11-26-capacity-what-if-timeline-plan.md`](active/2026-11-26-capacity-what-if-timeline-plan.md).
       Acceptance (line 4 ≥ real output for 7 full days) can run from 2026-12-04 at the earliest.
 
-## Открытые вопросы / решения (по мере фаз)
+## Repository hygiene
 
-- Версия Metabase — решено: **`v0.60.7`**. Бамп — по мере.
-- Где хранить htpasswd/пароли для dev/prod (вне git; менеджер секретов площадки).
-- Нужен ли отдельный дашборд-репозиторий/экспорт (serialization) — позже.
+- [ ] **English-only repository** — translate all repo text and add `make check-english`. Design:
+      [`active/2026-12-30-english-only-design.md`](active/2026-12-30-english-only-design.md).
+
+## Open questions / decisions (as phases go)
+
+- Metabase version — decided: **`v0.60.7`**. Bump as needed.
+- Where to keep htpasswd/passwords for dev/prod (outside git; the site's secret manager).
+- Whether a separate dashboard repository/export (serialization) is needed — later.

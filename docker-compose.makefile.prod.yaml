@@ -1,14 +1,14 @@
-# Прод-режим (co-located на api рядом с приложением): TLS-nginx (nginx-certbot, DNS-01 Spaceship)
-# на :8443 + basic-auth, и metabase подключён к сети приложения `orchestrator_default` для чтения
-# app-БД `orchestrator` под READ-ONLY ролью `metabase`. Запуск: docker-compose.makefile.yaml + этот
-# файл (см. `make up ENV=prod`). ⛔ app-БД — ТОЛЬКО read-only роль; источник настраивается в UI.
+# Prod mode (co-located on api next to the app): TLS-nginx (nginx-certbot, DNS-01 Spaceship)
+# on :8443 + basic-auth, and metabase is joined to the app network `orchestrator_default` to read
+# the `orchestrator` app DB under the READ-ONLY role `metabase`. Run: docker-compose.makefile.yaml + this
+# file (see `make up ENV=prod`). ⛔ app DB — read-only role ONLY; the source is configured in the UI.
 services:
   metabase:
     networks:
-      - bi                     # своя метадата (bi-postgres)
-      - orchestrator_default   # app-БД приложения (postgres:5432, read-only)
+      - bi                     # own metadata (bi-postgres)
+      - orchestrator_default   # application's app DB (postgres:5432, read-only)
     environment:
-      # Боевой URL с портом :8443 ОБЯЗАТЕЛЕН — без порта Metabase уводит на :443 → 403 nginx приложения.
+      # The live URL with port :8443 is REQUIRED — without the port Metabase goes to :443 → 403 from the app's nginx.
       MB_SITE_URL: ${MB_SITE_URL:-https://bi.apple-certificate.solutions:8443/}
 
   nginx-tls:
@@ -23,33 +23,33 @@ services:
       metabase:
         condition: service_healthy
     ports:
-      # Только v4: без адреса docker публикует порт и на [::], а хост теряет AF_INET6.
+      # v4 only: without an address docker publishes the port on [::] too, and the host loses AF_INET6.
       - "0.0.0.0:${BI_HTTPS_PORT:-8443}:443"
     environment:
       CERTBOT_EMAIL: ${CERTBOT_EMAIL:-jazzypig-whale-project@proton.me}
-      STAGING: ${STAGING:-0}                  # 0 = боевой серт; тест — STAGING=1 make up ENV=prod (staging-ACME)
+      STAGING: ${STAGING:-0}                  # 0 = real cert; test — STAGING=1 make up ENV=prod (staging-ACME)
       USE_ECDSA: "1"
       CERTBOT_AUTHENTICATOR: dns-spaceship
-      # jonasal валидирует dns-<x> против CERTBOT_DNS_AUTHENTICATORS; в стоке spaceship нет → оверрайдим.
+      # jonasal validates dns-<x> against CERTBOT_DNS_AUTHENTICATORS; stock lacks spaceship → override.
       CERTBOT_DNS_AUTHENTICATORS: spaceship
       CERTBOT_DNS_PROPAGATION_SECONDS: ${CERTBOT_DNS_PROPAGATION_SECONDS:-60}
     volumes:
-      - bi-letsencrypt:/etc/letsencrypt                          # серты + dhparam (переживают рестарт)
-      # jonasal ждёт креды `<authenticator>.ini` = spaceship.ini в /etc/letsencrypt (рендерится скриптом).
+      - bi-letsencrypt:/etc/letsencrypt                          # certs + dhparam (survive restarts)
+      # jonasal expects creds `<authenticator>.ini` = spaceship.ini in /etc/letsencrypt (rendered by a script).
       - ./nginx/spaceship.ini:/etc/letsencrypt/spaceship.ini:ro
-      - ./nginx/user_conf.d:/etc/nginx/user_conf.d:ro            # TLS-vhost (bi.conf, рендерится)
-      # Перекрывает редиректор ОБРАЗА: в его копии есть v6-слушатель, а ядро хоста теряет
-      # AF_INET6 — без него nginx не стартует вовсе, а не деградирует.
+      - ./nginx/user_conf.d:/etc/nginx/user_conf.d:ro            # TLS vhost (bi.conf, rendered)
+      # Overrides the IMAGE's redirector: its copy has a v6 listener, and the host kernel loses
+      # AF_INET6 — without it nginx does not start at all, rather than degrading.
       - ./nginx/redirector.conf:/etc/nginx/conf.d/redirector.conf:ro
       - ./nginx/creds.htpasswd:/etc/nginx/creds.htpasswd:ro
-      # ⚠ Логи nginx НА ХОСТ. Каталог монтируется поверх /var/log/nginx, куда уже указывают
-      # директивы образа (`error_log … notice`, `access_log … main`), поэтому правок конфига не
-      # нужно — в образе там лежат симлинки на /dev/stdout и /dev/stderr, и монтирование их
-      # перекрывает. Читатель у файла один: fail2ban на хосте (jail `bi-nginx-auth`, объявлен в
-      # инфраструктурном репозитории; сигнал — провал пароля из error_log, а не код ответа).
-      # ⚠ Цена: access и error БОЛЬШЕ НЕ ВИДНЫ в `docker logs` этого контейнера — они уходят в
-      # файлы. Каталог и его ротацию (logrotate, copytruncate) создаёт инфраструктурный репозиторий;
-      # если он не создан, nginx создаст файлы сам, но ротировать их будет некому.
+      # ⚠ nginx logs go to the HOST. The directory is mounted over /var/log/nginx, where the image
+      # directives already point (`error_log … notice`, `access_log … main`), so no config edits are
+      # needed — the image has symlinks to /dev/stdout and /dev/stderr there, and the mount
+      # covers them. The file has one reader: fail2ban on the host (jail `bi-nginx-auth`, declared in
+      # the infrastructure repository; the signal is a password failure from error_log, not the response code).
+      # ⚠ Cost: access and error are NO LONGER VISIBLE in this container's `docker logs` — they go to
+      # files. The directory and its rotation (logrotate, copytruncate) are created by the infrastructure repo;
+      # if it is not created, nginx creates the files itself, but nobody will rotate them.
       - ${BI_NGINX_LOG_DIR:-/var/log/bi-nginx}:/var/log/nginx
     networks: [bi]
     deploy:
@@ -59,8 +59,8 @@ services:
 
 networks:
   orchestrator_default:
-    external: true             # создаётся деплоем приложения (репо orchestrator), не нами
+    external: true             # created by the app's deploy (orchestrator repo), not by us
 
 volumes:
   bi-letsencrypt:
-    name: bi-letsencrypt       # серты Let's Encrypt + dhparam
+    name: bi-letsencrypt       # Let's Encrypt certs + dhparam

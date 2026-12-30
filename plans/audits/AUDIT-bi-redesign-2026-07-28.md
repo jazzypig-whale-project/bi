@@ -1,109 +1,109 @@
-# AUDIT — редизайн BI-стека (compose-split + Makefile + scripts)
+# AUDIT — BI stack redesign (compose-split + Makefile + scripts)
 
-> **НЕЗАВИСИМЫЙ ВНЕШНИЙ ОТЧЁТ. СНИМОК на 2026-07-28. НЕ РЕДАКТИРУЕТСЯ.**
-> Аудитор — чистый агент, не участвовал в изменении. Область: незакоммиченный
-> редизайн `/home/seranton/bi` (compose-split base/local/prod, переписанный Makefile,
-> 5 скриптов в `scripts/`, сокращённый `.env`). Прод сейчас крутит СТАРУЮ структуру.
-> Проверка — только чтение + клиентские `make config` / `make -n` / `docker compose config`.
-> Прод по docker не опрашивался (нет контекста/SSH с раннера) — см. «Непроверенное».
+> **INDEPENDENT EXTERNAL REPORT. SNAPSHOT as of 2026-07-28. NOT EDITED.**
+> The auditor is a clean agent that took no part in the change. Scope: the uncommitted
+> redesign of `/home/seranton/bi` (compose-split base/local/prod, rewritten Makefile,
+> 5 scripts in `scripts/`, shortened `.env`). Prod currently runs the OLD structure.
+> Verification — read-only + client-side `make config` / `make -n` / `docker compose config`.
+> Prod docker was not queried (no context/SSH from the runner) — see "Unverified".
 
-## Вердикт
+## Verdict
 
-Механика редизойна **корректна и безопасна для прод-данных**. Оба режима валидны
-(`make config ENV=local|prod` рендерятся без ошибок), prod сохраняет у `metabase` ОБЕ
-сети (`bi` + `orchestrator_default`), local публикует metabase только на `127.0.0.1`,
-`profiles` вычищены, имена (project `bi`; сервисы `bi-postgres`/`metabase`/`nginx-tls`;
-сети `bi`/`orchestrator_default`; тома `bi-pgdata`/`bi-letsencrypt`) **идентичны старой
-структуре** → миграция = recreate-in-place, `down -v` нигде не в цепочке `up`.
-Багов уровня «ломает прод / теряет данные при обычном событии» НЕ найдено.
-Находки — один миграционный гейт по `.env` и доковый дрейф.
+The redesign mechanics are **correct and safe for prod data**. Both modes are valid
+(`make config ENV=local|prod` render without errors), prod keeps BOTH networks on `metabase`
+(`bi` + `orchestrator_default`), local publishes metabase only on `127.0.0.1`,
+`profiles` are cleaned out, the names (project `bi`; services `bi-postgres`/`metabase`/`nginx-tls`;
+networks `bi`/`orchestrator_default`; volumes `bi-pgdata`/`bi-letsencrypt`) are **identical to the old
+structure** → migration = recreate-in-place, `down -v` is nowhere in the `up` chain.
+NO bugs of the level "breaks prod / loses data on an ordinary event" were found.
+Findings — one migration gate on `.env` and documentation drift.
 
 ---
 
-## Что проверено и чем
+## What was checked and how
 
-| Вопрос | Как | Итог |
+| Question | How | Result |
 |---|---|---|
-| Слияние local/prod валидно | `make config ENV=local`, `ENV=prod` | OK, оба рендерятся |
-| prod metabase несёт обе сети | config ENV=prod → `networks: bi, orchestrator_default` | OK, `bi` не теряется |
-| local только loopback | config → `host_ip: 127.0.0.1`, `published: 3000` | OK |
-| `profiles` вычищены | grep по новым compose + вывод config | OK, ни одного |
-| Имена = проду (recreate-in-place) | сверка с `git show HEAD:docker-compose*.yml` | OK, совпадают |
-| `ENV` доходит до под-make | `make -n up ENV=prod` | OK, под-make берёт prod-файлы (`export ENV` + CLI-override) |
-| local `up` стоп на metabase | `make -n up` | OK, nginx не поднимается |
-| порядок prod | `make -n up ENV=prod` | OK: bi-postgres → metabase → nginx-tls |
-| `build` из нужных файлов | `make -n build` | OK, base+prod, `build nginx-tls` |
-| `down`/`destroy` | `make -n down`, `make -n destroy` | `down`=base+local+prod (том жив); `destroy`=`base down -v` (том сносит) |
-| только `MB_DB_PASS` обязателен | grep `:\?` по новым compose | OK, единственный `:?`; остальное `:-` дефолты |
-| prod-дефолты не замаскированы | `docker compose --env-file <clean> … config` | MB_SITE_URL → `https://bi.apple-certificate.solutions:8443/`, port 8443 |
-| секреты не в git | `git ls-files`, `.gitignore` | OK (см. ниже) |
+| local/prod merge is valid | `make config ENV=local`, `ENV=prod` | OK, both render |
+| prod metabase carries both networks | config ENV=prod → `networks: bi, orchestrator_default` | OK, `bi` is not lost |
+| local is loopback only | config → `host_ip: 127.0.0.1`, `published: 3000` | OK |
+| `profiles` cleaned out | grep over the new compose files + config output | OK, none |
+| Names = prod (recreate-in-place) | compared with `git show HEAD:docker-compose*.yml` | OK, they match |
+| `ENV` reaches the sub-make | `make -n up ENV=prod` | OK, the sub-make takes prod files (`export ENV` + CLI override) |
+| local `up` stops at metabase | `make -n up` | OK, nginx is not started |
+| prod order | `make -n up ENV=prod` | OK: bi-postgres → metabase → nginx-tls |
+| `build` from the needed files | `make -n build` | OK, base+prod, `build nginx-tls` |
+| `down`/`destroy` | `make -n down`, `make -n destroy` | `down`=base+local+prod (volume survives); `destroy`=`base down -v` (removes the volume) |
+| only `MB_DB_PASS` is required | grep `:\?` over the new compose files | OK, the only `:?`; the rest are `:-` defaults |
+| prod defaults are not masked | `docker compose --env-file <clean> … config` | MB_SITE_URL → `https://bi.apple-certificate.solutions:8443/`, port 8443 |
+| secrets not in git | `git ls-files`, `.gitignore` | OK (see below) |
 
 ---
 
-## Находки по severity
+## Findings by severity
 
-### [Тихая деградация / гейт миграции] Легаси-`.env` на проде может перебить дефолты
-Редизайн перенёс не-секреты (`MB_SITE_URL`, теги образов, порты, имена БД) в дефолты
-compose (`${VAR:-…}`), а `.env.example` сократил до 4 секретов. Но `.env` — per-machine и
-git-ignored: на ДЕВ-машине он ещё содержит легаси-ключи (`MB_SITE_URL`, `METABASE_TAG`,
-`POSTGRES_TAG`, `NGINX_TAG`, `BI_HTTP_PORT`, `MB_DB_DBNAME`, `MB_DB_USER`). Из-за этого
-`make config ENV=prod` на деве показал `MB_SITE_URL: http://localhost:8088/` (значение
-из дев-`.env`), а НЕ прод-дефолт `:8443`. С чистым env-файлом дефолт `:8443` подтверждён.
-- **Сценарий отказа (при миграции прода):** если прод-`.env` сохранит легаси-`MB_SITE_URL`
-  без `:8443` (или иной устаревший), он тихо победит правильный дефолт → Metabase уводит
-  на `:443` → 403 nginx приложения. Данные НЕ теряются, но UI ломается.
-- **Действие оператору перед `make up ENV=prod`:** привести прод-`.env` к новому
-  `.env.example` (только секреты) ЛИБО убедиться, что оставшийся `MB_SITE_URL` несёт `:8443`.
-- Воспроизведение дефолта: `docker compose --env-file <(printf 'MB_DB_PASS=x\nSPACESHIP_API_KEY=x\nSPACESHIP_API_SECRET=x\n') -f docker-compose.makefile.yaml -f docker-compose.makefile.prod.yaml config | grep MB_SITE_URL`
-- **Требует проверки на проде:** содержимое живого `/home/…/bi/.env` (аудитор не читал прод).
+### [Silent degradation / migration gate] A legacy `.env` on prod can override the defaults
+The redesign moved non-secrets (`MB_SITE_URL`, image tags, ports, DB names) into compose
+defaults (`${VAR:-…}`) and cut `.env.example` down to 4 secrets. But `.env` is per-machine and
+git-ignored: on the DEV machine it still holds legacy keys (`MB_SITE_URL`, `METABASE_TAG`,
+`POSTGRES_TAG`, `NGINX_TAG`, `BI_HTTP_PORT`, `MB_DB_DBNAME`, `MB_DB_USER`). Because of this
+`make config ENV=prod` on dev showed `MB_SITE_URL: http://localhost:8088/` (the value
+from the dev `.env`), NOT the prod default `:8443`. With a clean env file the `:8443` default is confirmed.
+- **Failure scenario (during the prod migration):** if the prod `.env` keeps a legacy `MB_SITE_URL`
+  without `:8443` (or otherwise outdated), it silently beats the correct default → Metabase goes
+  to `:443` → 403 from the application's nginx. Data is NOT lost, but the UI breaks.
+- **Operator action before `make up ENV=prod`:** bring the prod `.env` in line with the new
+  `.env.example` (secrets only) OR make sure the remaining `MB_SITE_URL` carries `:8443`.
+- Reproducing the default: `docker compose --env-file <(printf 'MB_DB_PASS=x\nSPACESHIP_API_KEY=x\nSPACESHIP_API_SECRET=x\n') -f docker-compose.makefile.yaml -f docker-compose.makefile.prod.yaml config | grep MB_SITE_URL`
+- **Needs checking on prod:** the contents of the live `/home/…/bi/.env` (the auditor did not read prod).
 
-### [Тихая деградация — hardening] Секреты бэкапа/restore уходят в argv `docker run`
-`scripts/db-backup.sh:16` и `scripts/db-restore.sh:20` передают значения через
-`-e PGPASSWORD="$MB_DB_PASS"`, `-e ENCRYPT_PASSWORD="$BI_BACKUP_ENCRYPT_PASSWORD"` — значение
-попадает в argv процесса `docker` → видно в `ps aux` / `/proc/<pid>/cmdline` любому юзеру хоста
-на время прогона. Контраст: `scripts/htpasswd-add.sh` сделан правильно (пароль по stdin в
-`openssl passwd -apr1 -stdin`, не в argv).
-- **Сценарий:** локальный непривилегированный юзер на хосте снимает секрет в окно бэкапа.
-  Severity низкая (хост доверенный, окно секунды), но это регресс относительно htpasswd-паттерна.
-- **Фикс:** `set -a; . ./.env` уже экспортит переменные → передавать `-e PGPASSWORD` (без `=value`),
-  docker подхватит из окружения, argv чист. То же для `ENCRYPT_PASSWORD`, `PGDATABASE` и т.п.
+### [Silent degradation — hardening] Backup/restore secrets go into the argv of `docker run`
+`scripts/db-backup.sh:16` and `scripts/db-restore.sh:20` pass values through
+`-e PGPASSWORD="$MB_DB_PASS"`, `-e ENCRYPT_PASSWORD="$BI_BACKUP_ENCRYPT_PASSWORD"` — the value
+gets into the argv of the `docker` process → visible in `ps aux` / `/proc/<pid>/cmdline` to any host user
+for the duration of the run. Contrast: `scripts/htpasswd-add.sh` is done right (password via stdin into
+`openssl passwd -apr1 -stdin`, not in argv).
+- **Scenario:** a local unprivileged user on the host grabs the secret during the backup window.
+  Severity is low (trusted host, window of seconds), but it is a regression from the htpasswd pattern.
+- **Fix:** `set -a; . ./.env` already exports the variables → pass `-e PGPASSWORD` (without `=value`),
+  docker picks it up from the environment, argv is clean. Same for `ENCRYPT_PASSWORD`, `PGDATABASE` etc.
 
-### [Доковый дрейф] `CLAUDE.md`/`docs/connect-datasource.md` зовут удалённый `make prod-up`
-Целей `prod-up`/`prod-tls-up`/`tls-up` в новом Makefile НЕТ (единственный вход — `make up ENV=prod`).
-Но `CLAUDE.md:36,53,71` и `docs/connect-datasource.md:19,22` всё ещё пишут `make prod-up` и
-`docker-compose.prod.yml … --profile http`. `CLAUDE.md` в этом редизайне правился (157 строк diff) —
-значит это пропуск, а не «ещё не дошли».
-- **Сценарий:** оператор в момент миграции идёт по `CLAUDE.md`, набирает `make prod-up` →
-  `No rule to make target`. Не данные, но трение ровно в чувствительный момент.
-- **Фикс:** заменить на `make up ENV=prod` в `CLAUDE.md` и `docs/connect-datasource.md`.
-  (`plans/plan.md` — исторические `[x]` про старые имена файлов; это летопись, править не обязательно.)
+### [Documentation drift] `CLAUDE.md`/`docs/connect-datasource.md` call the removed `make prod-up`
+Targets `prod-up`/`prod-tls-up`/`tls-up` do NOT exist in the new Makefile (the only entry is `make up ENV=prod`).
+But `CLAUDE.md:36,53,71` and `docs/connect-datasource.md:19,22` still say `make prod-up` and
+`docker-compose.prod.yml … --profile http`. `CLAUDE.md` was edited in this redesign (157 diff lines) —
+so this is an omission, not "not reached yet".
+- **Scenario:** during the migration the operator follows `CLAUDE.md`, types `make prod-up` →
+  `No rule to make target`. Not data, but friction right at a sensitive moment.
+- **Fix:** replace with `make up ENV=prod` in `CLAUDE.md` and `docs/connect-datasource.md`.
+  (`plans/plan.md` — historical `[x]` items about the old file names; that is the chronicle, no need to edit.)
 
-### [Инфо — как задумано, риска нет]
-- **Единственный путь потери данных — `make destroy`** (`docker compose … down -v`, том `bi-pgdata`).
-  Отдельная явная цель, ни из чего не вызывается, помечена `⚠ РАЗРУШАЮЩЕЕ`. `down` (base+local+prod)
-  сносит контейнеры обоих режимов, но том сохраняет (`--remove-orphans`, без `-v`). Обе корректны.
-- **restore** останавливает/запускает metabase через ПЕРЕИМЕНОВАННЫЙ base-файл
-  (`docker-compose.makefile.yaml`, `db-restore.sh:24,32`) — стейл-ссылки на старый `docker-compose.yml`
-  нет; `stop`/`start` не пересоздают контейнер → прод-сеть `orchestrator_default` у metabase уцелеет.
-- **Скрипты:** `preflight.sh` — prod требует `creds.htpasswd`+ключи Spaceship, local только `MB_DB_PASS` (OK);
-  `render-tls-config.sh` — `spaceship.ini` под `umask 077`, `envsubst '$BI_DOMAIN'` не трогает
-  nginx-`$`-переменные (OK); `htpasswd-add.sh` — скрытый ввод, in-place через truncate
-  (`cat tmp > file`, inode жив → bind-mount видит), прочие юзеры сохранены (OK).
-- **Порт 3000 на проде не публикуется** (prod-оверрайд `ports` не задаёт; наружу только nginx-tls `:8443`).
-- **Секреты не в git:** `git ls-files` возвращает только `*.example` (`.env.example`,
-  `nginx/creds.htpasswd.example`, `nginx/spaceship.ini.example`); реальные `.env`,
-  `nginx/creds.htpasswd`, `nginx/spaceship.ini` покрыты `.gitignore`. Значения не читались/не приводятся.
-- **Дев-`.env`-косметика:** локальный `MB_SITE_URL=…:8088` при порте `3000` — рассинхрон только
-  дев-`.env`, в поставку (`.env.example`) не входит, прод не затрагивает.
+### [Info — as intended, no risk]
+- **The only data loss path is `make destroy`** (`docker compose … down -v`, volume `bi-pgdata`).
+  A separate explicit target, not called from anything, marked `⚠ DESTRUCTIVE`. `down` (base+local+prod)
+  removes the containers of both modes but keeps the volume (`--remove-orphans`, without `-v`). Both are correct.
+- **restore** stops/starts metabase through the RENAMED base file
+  (`docker-compose.makefile.yaml`, `db-restore.sh:24,32`) — there are no stale references to the old `docker-compose.yml`;
+  `stop`/`start` do not recreate the container → the prod network `orchestrator_default` on metabase survives.
+- **Scripts:** `preflight.sh` — prod requires `creds.htpasswd`+Spaceship keys, local only `MB_DB_PASS` (OK);
+  `render-tls-config.sh` — `spaceship.ini` under `umask 077`, `envsubst '$BI_DOMAIN'` does not touch
+  nginx `$` variables (OK); `htpasswd-add.sh` — hidden input, in-place via truncate
+  (`cat tmp > file`, inode survives → the bind-mount sees it), other users kept (OK).
+- **Port 3000 is not published on prod** (the prod override sets no `ports`; only nginx-tls `:8443` faces outside).
+- **Secrets not in git:** `git ls-files` returns only `*.example` (`.env.example`,
+  `nginx/creds.htpasswd.example`, `nginx/spaceship.ini.example`); the real `.env`,
+  `nginx/creds.htpasswd`, `nginx/spaceship.ini` are covered by `.gitignore`. Values were not read/quoted.
+- **Dev `.env` cosmetics:** local `MB_SITE_URL=…:8088` with port `3000` — a mismatch of the
+  dev `.env` only, not part of the delivery (`.env.example`), does not affect prod.
 
 ---
 
-## Непроверенное (нужен доступ к проду)
-1. **Живые имена контейнеров/томов на проде** (`docker ps`, `docker volume ls` на хосте `api`).
-   Вывод «recreate-in-place» сделан по идентичности имён в удалённых `docker-compose*.yml`
-   (`git show HEAD:…`), не по живому состоянию. Перед миграцией подтвердить, что на проде
-   реально `bi_bi-pgdata`/`bi-pgdata` и project `bi` — иначе `up` создаст НОВЫЙ том (пустая метадата).
-   Команда: `docker inspect bi-postgres --format '{{json .Mounts}}'` + `docker volume ls | grep bi`.
-2. **Содержимое прод-`.env`** — см. первую находку (легаси `MB_SITE_URL`).
-3. Реальный `make up ENV=prod` не запускался (правило — не раскатывать); проверена только сборка
-   команд (`make -n`) и рендер конфигов.
+## Unverified (needs prod access)
+1. **Live container/volume names on prod** (`docker ps`, `docker volume ls` on host `api`).
+   The "recreate-in-place" conclusion is drawn from the identity of names in the removed `docker-compose*.yml`
+   (`git show HEAD:…`), not from the live state. Before the migration confirm that prod
+   really has `bi_bi-pgdata`/`bi-pgdata` and project `bi` — otherwise `up` creates a NEW volume (empty metadata).
+   Command: `docker inspect bi-postgres --format '{{json .Mounts}}'` + `docker volume ls | grep bi`.
+2. **Contents of the prod `.env`** — see the first finding (legacy `MB_SITE_URL`).
+3. A real `make up ENV=prod` was not run (the rule — do not roll out); only command assembly
+   (`make -n`) and config rendering were checked.

@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# ⚠ РАЗРУШАЮЩЕЕ: restore метадаты из backups/<FILE>. Останавливает metabase на время restore,
-# затем запускает обратно. One-shot postgres-контейнер на сети bi (scripts/db/db-decrypt-and-restore.sh).
-# Секреты в argv НЕ уходят (`-e ИМЯ` без значения); BACKUP_PATH — имя файла, не секрет.
+# ⚠ DESTRUCTIVE: restore metadata from backups/<FILE>. Stops metabase for the duration of the restore,
+# then starts it again. One-shot postgres container on network bi (scripts/db/db-decrypt-and-restore.sh).
+# Secrets do NOT go into argv (`-e NAME` without a value); BACKUP_PATH is a file name, not a secret.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 file="${1:-}"
-test -n "$file" || { echo "FILE обязателен: make restore FILE=<имя в backups/>"; exit 1; }
+test -n "$file" || { echo "FILE is required: make restore FILE=<name in backups/>"; exit 1; }
 backup_dir="${BACKUP_DIR:-backups}"
 
 # shellcheck disable=SC1091
 set -a; . ./.env; set +a
-: "${MB_DB_PASS:?MB_DB_PASS не задан в .env}"
-: "${BI_BACKUP_ENCRYPT_PASSWORD:?BI_BACKUP_ENCRYPT_PASSWORD не задан в .env}"
+: "${MB_DB_PASS:?MB_DB_PASS is not set in .env}"
+: "${BI_BACKUP_ENCRYPT_PASSWORD:?BI_BACKUP_ENCRYPT_PASSWORD is not set in .env}"
 export PGPASSWORD="$MB_DB_PASS"
 export ENCRYPT_PASSWORD="$BI_BACKUP_ENCRYPT_PASSWORD"
 
-echo "⚠ Затрёт текущую метадату. Останавливаю metabase на время restore."
+echo "⚠ Will overwrite the current metadata. Stopping metabase for the duration of the restore."
 docker compose -f docker-compose.makefile.yaml stop metabase
 docker run --rm --network bi \
   -v "$PWD/scripts/db:/scripts:ro" -v "$PWD/$backup_dir:/backups:ro" \

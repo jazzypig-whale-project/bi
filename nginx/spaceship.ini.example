@@ -1,7 +1,7 @@
-# Образец. Реальный nginx/spaceship.ini — git-ignored (0600), рендерится `make tls-up` из
-# SPACESHIP_API_KEY/SPACESHIP_API_SECRET в .env. Имя ровно `spaceship.ini` — так jonasal ищет
-# креды (`<authenticator>.ini`). Или положи вручную по этому формату.
-# ⚠ Ключ правит зону apple-certificate.solutions целиком — обращаться как с секретом.
+# Sample. The real nginx/spaceship.ini is git-ignored (0600), rendered by `make tls-up` from
+# SPACESHIP_API_KEY/SPACESHIP_API_SECRET in .env. The name is exactly `spaceship.ini` — that is how jonasal looks for
+# creds (`<authenticator>.ini`). Or place it manually in this format.
+# ⚠ The key edits the whole apple-certificate.solutions zone — handle it as a secret.
 [spaceship]
 api_key = <SPACESHIP_API_KEY>
 api_secret = <SPACESHIP_API_SECRET>

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Рендер TLS-конфига для nginx-certbot (prod): креды Spaceship → nginx/spaceship.ini (0600) и
-# vhost nginx/bi.conf.template → nginx/user_conf.d/bi.conf (подставляется только $BI_DOMAIN,
-# nginx-переменные не трогаются). Оба файла git-ignored. Секреты берутся из .env, домен — дефолт.
+# Render the TLS config for nginx-certbot (prod): Spaceship creds → nginx/spaceship.ini (0600) and
+# vhost nginx/bi.conf.template → nginx/user_conf.d/bi.conf (only $BI_DOMAIN is substituted,
+# nginx variables are untouched). Both files are git-ignored. Secrets come from .env, the domain is a default.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # shellcheck disable=SC1091
 set -a; . ./.env; set +a
-: "${SPACESHIP_API_KEY:?SPACESHIP_API_KEY не задан в .env}"
-: "${SPACESHIP_API_SECRET:?SPACESHIP_API_SECRET не задан в .env}"
+: "${SPACESHIP_API_KEY:?SPACESHIP_API_KEY is not set in .env}"
+: "${SPACESHIP_API_SECRET:?SPACESHIP_API_SECRET is not set in .env}"
 BI_DOMAIN="${BI_DOMAIN:-bi.apple-certificate.solutions}"
 
 ( umask 077; printf '[spaceship]\napi_key = %s\napi_secret = %s\n' \

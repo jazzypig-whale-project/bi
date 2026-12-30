@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Дамп метадата-БД Metabase (bi-postgres) → шифрование AES-256 → файл.
-# bash (не sh): нужен pipefail — dash его не держит.
-# PG* (PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE) — из окружения (Makefile прокидывает из .env).
-# ENCRYPT_PASSWORD — отдельный секрет шифрования бэкапа (НЕ пароль БД).
+# Dump of the Metabase metadata DB (bi-postgres) → AES-256 encryption → file.
+# bash (not sh): pipefail is needed — dash does not support it.
+# PG* (PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE) come from the environment (Makefile passes them from .env).
+# ENCRYPT_PASSWORD is a separate backup encryption secret (NOT the DB password).
 set -euo pipefail
 
 ENCRYPT_PASSWORD=${ENCRYPT_PASSWORD:?ENCRYPT_PASSWORD required}
 BACKUP_PATH=${BACKUP_PATH:-/backups/metabase_db_$(date -u +%Y%m%dT%H%M%SZ).dump.enc}
 
 if ! pg_isready >/dev/null; then
-    echo "PostgreSQL (bi-postgres) недоступен, отмена." >&2
+    echo "PostgreSQL (bi-postgres) is unavailable, aborting." >&2
     exit 1
 fi
 
-# --format=custom → pg_restore умеет --clean/--if-exists; query_cache исключаем по ДАННЫМ
-# (регенерируется, экономит объём); сжатие 9.
+# --format=custom → pg_restore supports --clean/--if-exists; query_cache is excluded by DATA
+# (it is regenerated, saves space); compression 9.
 pg_dump \
     --format=custom \
     --no-password \
@@ -23,4 +23,4 @@ pg_dump \
     --exclude-table-data=query_cache \
 | openssl enc -aes-256-cbc -pbkdf2 -pass env:ENCRYPT_PASSWORD -out "$BACKUP_PATH"
 
-echo "Бэкап записан: $BACKUP_PATH ($(du -h "$BACKUP_PATH" | cut -f1))"
+echo "Backup written: $BACKUP_PATH ($(du -h "$BACKUP_PATH" | cut -f1))"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Шифр-бэкап метадата-БД (bi-postgres) → backups/. One-shot postgres-контейнер на сети bi:
-# дамп + AES-256 (scripts/db/db-dump-and-encrypt.sh внутри контейнера). Секреты в argv НЕ уходят —
-# передаются `-e ИМЯ` без значения (docker берёт из окружения). Имя БД/юзер/тег — дефолты (как в compose).
+# Encrypted backup of the metadata DB (bi-postgres) → backups/. One-shot postgres container on network bi:
+# dump + AES-256 (scripts/db/db-dump-and-encrypt.sh inside the container). Secrets do NOT go into argv —
+# passed as `-e NAME` without a value (docker takes it from the environment). DB name/user/tag — defaults (as in compose).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 backup_dir="${BACKUP_DIR:-backups}"
@@ -9,8 +9,8 @@ mkdir -p "$backup_dir"
 
 # shellcheck disable=SC1091
 set -a; . ./.env; set +a
-: "${MB_DB_PASS:?MB_DB_PASS не задан в .env}"
-: "${BI_BACKUP_ENCRYPT_PASSWORD:?BI_BACKUP_ENCRYPT_PASSWORD не задан в .env}"
+: "${MB_DB_PASS:?MB_DB_PASS is not set in .env}"
+: "${BI_BACKUP_ENCRYPT_PASSWORD:?BI_BACKUP_ENCRYPT_PASSWORD is not set in .env}"
 export PGPASSWORD="$MB_DB_PASS"
 export ENCRYPT_PASSWORD="$BI_BACKUP_ENCRYPT_PASSWORD"
 

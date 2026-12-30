@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Добавить/сменить basic-auth юзера в nginx/creds.htpasswd. Пароль — скрытым вводом
-# (не попадает в history/ps/argv). Остальных юзеров сохраняет. Пишет IN-PLACE (тот же inode) —
-# bind-mount в nginx видит изменение, reload не нужен (nginx читает htpasswd на каждый запрос).
+# Add/change a basic-auth user in nginx/creds.htpasswd. Password via hidden input
+# (does not get into history/ps/argv). Keeps the other users. Writes IN-PLACE (same inode) —
+# the bind-mount in nginx sees the change, no reload needed (nginx reads htpasswd on every request).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 user="${1:-}"
-test -n "$user" || { echo "USER обязателен: make htpasswd USER=<имя>"; exit 1; }
+test -n "$user" || { echo "USER is required: make htpasswd USER=<name>"; exit 1; }
 
-printf 'Пароль для %s (ввод скрыт): ' "$user"
+printf 'Password for %s (input hidden): ' "$user"
 stty -echo 2>/dev/null || true
 trap 'stty echo 2>/dev/null || true' EXIT INT TERM
 read -r pw
 stty echo 2>/dev/null || true
 trap - EXIT INT TERM
 echo
-test -n "$pw" || { echo "пустой пароль — отмена"; exit 1; }
+test -n "$pw" || { echo "empty password — cancelled"; exit 1; }
 
 hash="$(printf '%s' "$pw" | openssl passwd -apr1 -stdin)"
 touch nginx/creds.htpasswd
@@ -22,4 +22,4 @@ touch nginx/creds.htpasswd
   > nginx/creds.htpasswd.tmp
 cat nginx/creds.htpasswd.tmp > nginx/creds.htpasswd
 rm -f nginx/creds.htpasswd.tmp
-echo "nginx/creds.htpasswd: '$user' добавлен/обновлён (остальные сохранены; пароль не в history/ps/argv)"
+echo "nginx/creds.htpasswd: '$user' added/updated (others kept; password not in history/ps/argv)"

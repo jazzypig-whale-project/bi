@@ -1,8 +1,8 @@
-# BI-стек: docker + compose + make. Стоковый metabase + свой postgres-метадата; на проде ещё
-# nginx-tls (build, TLS DNS-01). Один запуск `make up`, режим выбирается `ENV=local|prod` (дефолт
-# local) — разница между режимами в наборе compose-файлов, не в отдельных целях. Конфиг — в
-# docker-compose.makefile*.yaml (дефолты ${VAR:-...}); `.env` — ТОЛЬКО секреты (см. .env.example).
-# Compose-файлы с инфиксом `.makefile.` — гоняются только через make (не автодетектятся docker'ом).
+# BI stack: docker + compose + make. Stock metabase + its own postgres metadata; on prod also
+# nginx-tls (build, TLS DNS-01). One command `make up`, mode picked by `ENV=local|prod` (default
+# local) — modes differ in the set of compose files, not in separate targets. Config is in
+# docker-compose.makefile*.yaml (defaults ${VAR:-...}); `.env` — secrets ONLY (see .env.example).
+# Compose files with the `.makefile.` infix run only via make (not auto-detected by docker).
 BUILD_DATE ?= $(shell date -u +"%Y-%m-%dT%H:%M:%S+00:00")
 VCS_REF    ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 VERSION    ?= $(shell git describe --tags --always --abbrev=7 2>/dev/null || echo dev)
@@ -31,7 +31,7 @@ help: ## Print help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "%-16s %s\n", $$1, $$2}' | sort
 
-# --- Запуск (ENV=local|prod, дефолт local). Порядок держат depends_on + вложенные цели ниже ---
+# --- Start (ENV=local|prod, default local). Order is held by depends_on + the nested targets below ---
 .PHONY: up up-bi-postgres up-metabase up-nginx-tls
 up: ## Start the stack (ENV=local|prod, default local); waits each service healthy
 	@scripts/preflight.sh $(ENV)
@@ -51,12 +51,12 @@ up-nginx-tls: up-metabase ## Start nginx-tls after Metabase (ENV=prod; renders c
 	@scripts/render-tls-config.sh
 	@$(DOCKER_COMPOSE) $(FILES) up -d --wait nginx-tls
 
-# --- Сборка образа nginx-tls (nginx-certbot + плагин Spaceship DNS-01), отдельно от запуска ---
+# --- Build of the nginx-tls image (nginx-certbot + Spaceship DNS-01 plugin), separate from start ---
 .PHONY: build
 build: ## Build the nginx-tls image (nginx-certbot + Spaceship DNS-01 plugin)
 	@$(DOCKER_COMPOSE) $(BASE) -f docker-compose.makefile.prod.yaml build nginx-tls
 
-# --- Обслуживание ---
+# --- Maintenance ---
 .PHONY: config htpasswd backup restore
 config: ## Render final compose (ENV=local|prod, default local)
 	@$(DOCKER_COMPOSE) $(FILES) config
@@ -70,7 +70,7 @@ backup: ## Encrypted dump of metadata DB → backups/ (needs BI_BACKUP_ENCRYPT_P
 restore: ## ⚠ DESTRUCTIVE: restore metadata from backups/FILE (FILE=metabase_db_...enc)
 	@scripts/db-restore.sh "$(FILE)"
 
-# --- Metabase as code (./mbc — дашборды/вопросы как файлы, см. docs/metabase-as-code.md) ---
+# --- Metabase as code (./mbc — dashboards/questions as files, see docs/metabase-as-code.md) ---
 .PHONY: mbc-validate mbc-diff mbc-test
 mbc-validate: ## Offline validation of the Metabase YAML tree (cards/dashboards/collections)
 	@./mbc validate
@@ -85,7 +85,7 @@ mbc-test: ## Run the mbcode pytest suite
 check-english: ## Fail if any tracked or new file contains Cyrillic
 	@scripts/check-english.sh
 
-# --- Останов (внизу: down редкий, destroy разрушающий) ---
+# --- Stop (at the bottom: down is rare, destroy is destructive) ---
 .PHONY: down destroy
 down: ## Stop and remove containers of both modes (metadata volume kept)
 	@$(DOCKER_COMPOSE) $(BASE) -f docker-compose.makefile.local.yaml -f docker-compose.makefile.prod.yaml down --remove-orphans
