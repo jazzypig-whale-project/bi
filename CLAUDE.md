@@ -77,6 +77,7 @@ Dashboards and questions on the live Metabase instance are managed as YAML files
 - `make down` — stop/remove containers (metadata volume kept); `make destroy` — ⚠ also drops the volume.
 - `make backup` / `make restore FILE=…` — encrypted metadata dump / restore.
 - `make ps` / `make config` / `make logs [F=svc]` / `make logs-nginx` (`MODE=local|prod`, default local).
+- `make check-english` — fail if any tracked or new file contains Cyrillic.
 
 ## Conventions / gotchas
 
@@ -89,6 +90,8 @@ Dashboards and questions on the live Metabase instance are managed as YAML files
 - **Plans live in `plans/`** — `plans/plan.md` is the single task list (top-down by priority); no second list.
 - **Secrets NEVER in git:** `.env`, `nginx/creds.htpasswd`, `nginx/spaceship.ini`, the backup key — all
   `.gitignore`d. The repo carries only `.env.example` / `creds.htpasswd.example`.
+- **English only** — all repo text, including commit messages. Run `make check-english` before every
+  commit; if Cyrillic input is needed in code or tests, use `\uXXXX` escapes.
 - **Commit and push ONLY with the owner's explicit permission in the same message.**
 - **committed ≠ deployed** — code in the repo is not live until a deliberate `make up ENV=prod`.
 - Origin: `git@github.com:jazzypig-whale-project/bi.git`, branch `main`. Host / firewall / tunnels live
