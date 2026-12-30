@@ -70,7 +70,6 @@ visualization_settings:
   column_settings:
     '["name","amount"]':
       suffix: ' ₽'
-      decimals: 0
   series_settings:
     SimplePay:
       color: '#509EE3'
